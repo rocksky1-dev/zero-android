@@ -121,7 +121,7 @@ final class WorkUi {
     private static final int OPENED = 1, EXPANDED = 2, SHUT = 4, AUTO = 8, KEPT = 16;
 
     /** A step's panel, folded: about eight lines of text, a picture's height. */
-    private static final int TEXT_DP = 196, PICTURE_DP = 236;
+    private static final int TEXT_DP = 196, PICTURE_DP = 420;
 
     /** Same finished step as the user sees it. A series of missed taps can alternate element numbers. */
     static boolean same(Sessions.Msg a, Sessions.Msg b) {

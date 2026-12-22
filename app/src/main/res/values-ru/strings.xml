@@ -247,12 +247,12 @@
     <!-- "Update" = the button (update_action). -->
     <string name="update_needs_permission">Разрешите Zero устанавливать приложения, затем снова нажмите «Обновить».</string>
     <!-- Why an update failed (%1$s of update_failed_manual). buddy.apk is a file name. -->
-    <string name="update_error_no_apk">В этом выпуске пока нет файла buddy.apk.</string>
+    <string name="update_error_no_apk">В этом выпуске пока нет файла Zero.apk.</string>
     <!-- %1$s = the system's technical error message (usually English). -->
     <string name="update_error_download">Не удалось загрузить файл (%1$s).</string>
     <string name="update_error_not_newer">Загруженный файл не является более новой версией Zero, поэтому он не был открыт.</string>
     <!-- Message after a failed update. %1$s = what went wrong (an update_error_ sentence); %2$s = the web address of the latest release; %3$s = the web address of the update instructions. Obtainium is an app name. -->
-    <string name="update_failed_manual">%1$s Новую версию также можно скачать по адресу %2$s (buddy.apk) или получать через Obtainium с автоматическими обновлениями (см. %3$s).</string>
+    <string name="update_failed_manual">%1$s Новую версию также можно скачать по адресу %2$s (Zero.apk) или получать через Obtainium с автоматическими обновлениями (см. %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <!-- Light/dark mode, segmented control: keep short. System = follow the phone's setting. -->
@@ -457,7 +457,7 @@
     <!-- Title of the sheet that opens when the user turns Linux tools on in a chat. -->
     <string name="chat_linux_tools_title">Включить инструменты Linux?</string>
     <!-- ~/.buddy/work is a folder: keep it as is. -->
-    <string name="chat_linux_tools_what">Агент сможет выполнять команды, устанавливать пакеты и изменять файлы в ~/.buddy/work, чтобы собирать приложения.</string>
+    <string name="chat_linux_tools_what">Агент сможет выполнять команды, устанавливать пакеты и изменять файлы в ~/.zero/work, чтобы собирать приложения.</string>
     <!-- When the change applies: a task already running goes on as it was. -->
     <string name="chat_linux_tools_when">Только в этом чате, начиная с вашего следующего сообщения.</string>
     <!-- "it" = the agent. -->
@@ -1159,7 +1159,7 @@
     <string name="codex_pair_failed">Не удалось получить код подключения: %1$s</string>
     <string name="codex_keeps_stopping">Сеанс Codex постоянно останавливается: %1$s</string>
     <string name="ssh_keeps_stopping">SSH-сервер постоянно останавливается: %1$s</string>
-    <string name="ssh_key_added">Готово. Чтобы открыть встроенный Linux из Termux, введите ssh buddy.</string>
+    <string name="ssh_key_added">Готово. Чтобы открыть встроенный Linux из Termux, введите ssh zero.</string>
     <string name="ssh_code_expired">Эта команда уже использована или ей больше 10 минут. Скопируйте её снова в настройках Zero.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1379,7 +1379,7 @@
     <string name="setup_ssh">SSH из Termux</string>
     <string name="setup_ssh_info">Пользуйтесь встроенным Linux из Termux по SSH. Подключиться могут только приложения на этом телефоне и только с ключом.</string>
     <string name="setup_ssh_active">работает · порт %1$d</string>
-    <string name="setup_ssh_how">Скопируйте эту команду и выполните её один раз в Termux в течение 10 минут. После этого вводите ssh buddy в Termux, чтобы открыть встроенный Linux.</string>
+    <string name="setup_ssh_how">Скопируйте эту команду и выполните её один раз в Termux в течение 10 минут. После этого вводите ssh zero в Termux, чтобы открыть встроенный Linux.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Удалить старые чаты Termux</string>
@@ -1452,7 +1452,7 @@
     <string name="setup_app_permissions_info">Выберите режим для каждого приложения: «Доверие» позволяет агенту работать там без запросов, а «Строгий» означает, что Zero сам спросит вас перед «Отправить», «Оплатить», «Удалить»…</string>
     <!-- Settings switch: whether new chats start with Linux tools (chat_linux_tools); each chat can change it. -->
     <string name="setup_dev_mode">Инструменты Linux в новых чатах</string>
-    <string name="setup_dev_mode_info">С инструментами Linux агент может выполнять команды, устанавливать пакеты и изменять файлы в ~/.buddy/work, чтобы собирать приложения. Новые чаты получают это значение; в каждом чате его можно изменить под названием чата.</string>
+    <string name="setup_dev_mode_info">С инструментами Linux агент может выполнять команды, устанавливать пакеты и изменять файлы в ~/.zero/work, чтобы собирать приложения. Новые чаты получают это значение; в каждом чате его можно изменить под названием чата.</string>
     <string name="setup_agents_tap">Разрешить агентам нажимать на экранах Zero</string>
     <!-- "App permissions" is the name of a screen in Buddy. -->
     <string name="setup_agents_tap_info">Для тестирования Zero с агентом (например, Claude Code в Termux с инструментами телефона). Тогда агенты могут пользоваться списком чатов, чатом и этим экраном настроек. Всё, что определяет, что им разрешено, остаётся за вами: пузырёк, карточки подтверждения, инструменты Linux, параметры чата и расписания, а также экраны разрешений приложений, ключей, правил, навыков, фонового режима и резервной копии.</string>
@@ -2101,7 +2101,7 @@
     <string name="github_sign_out_text">git и GitHub CLI во встроенном Linux потеряют доступ к вашему аккаунту.</string>
     <string name="backup_title">Резервная копия и перенос</string>
     <string name="backup_row">Ваши чаты и настройки в одном файле</string>
-    <string name="backup_intro">Сохраняет ваши чаты, настройки, правила, картинки, навыки, проекты агентов и то, что они помнят о каждом разговоре, в один файл в Downloads/Buddy. Восстановите его здесь или на другом телефоне.</string>
+    <string name="backup_intro">Сохраняет ваши чаты, настройки, правила, картинки, навыки, проекты агентов и то, что они помнят о каждом разговоре, в один файл в Downloads/Zero. Восстановите его здесь или на другом телефоне.</string>
     <string name="backup_left_out">Входы в аккаунты и API-ключи в него не входят: после восстановления войдите снова и добавьте ключи. Папки сборки проектов не сохраняются.</string>
     <string name="backup_now">Создать копию</string>
     <string name="backup_restore">Восстановить из копии</string>
@@ -2109,7 +2109,7 @@
     <string name="backup_restore_text">Ваши чаты и настройки на этом телефоне будут заменены данными из копии. После этого Zero перезапустится.</string>
     <string name="backup_making">Создание копии… (проекты могут занять время)</string>
     <string name="backup_restoring">Восстановление…</string>
-    <string name="backup_made">Сохранено в Downloads/Buddy/%1$s.</string>
+    <string name="backup_made">Сохранено в Downloads/Zero/%1$s.</string>
     <string name="backup_restored">Восстановлено. Zero перезапускается.</string>
     <string name="backup_restored_no_linux">Чаты и настройки восстановлены. Для Linux-части (навыки, проекты, записи агентов) нужен встроенный Linux: настройте агента и восстановите ещё раз. Zero перезапускается.</string>
     <string name="backup_failed">Не получилось: %1$s</string>
@@ -2558,7 +2558,7 @@
     <string name="share_linux_text">%1$s: больше 25 МБ, допустимых для вложения. Отправить его вместо этого прямо в папку этого чата в Linux Zero? Агент получит путь — для инструментов вроде unzip.</string>
     <string name="share_linux_send">Отправить в Linux</string>
     <string name="chat_linux_files_keep">Хранить файлы, отправленные в Linux, после чата</string>
-    <string name="chat_linux_files_keep_info">При удалении чата они переносятся в ~/.buddy/work/incoming, а не удаляются вместе с ним</string>
+    <string name="chat_linux_files_keep_info">При удалении чата они переносятся в ~/.zero/work/incoming, а не удаляются вместе с ним</string>
     <plurals name="linux_file_more">
         <item quantity="one">ещё %1$d ждёт</item>
         <item quantity="few">ещё %1$d ждут</item>
@@ -3003,10 +3003,10 @@
     <string name="files_delete_failed">Не всё удалось удалить. %1$s</string>
     <string name="files_saving">Сохранение %1$s в Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d файл сохранён в Downloads/Buddy.</item>
-        <item quantity="few">%1$d файла сохранено в Downloads/Buddy.</item>
-        <item quantity="many">%1$d файлов сохранено в Downloads/Buddy.</item>
-        <item quantity="other">%1$d файла сохранено в Downloads/Buddy.</item>
+        <item quantity="one">%1$d файл сохранён в Downloads/Zero.</item>
+        <item quantity="few">%1$d файла сохранено в Downloads/Zero.</item>
+        <item quantity="many">%1$d файлов сохранено в Downloads/Zero.</item>
+        <item quantity="other">%1$d файла сохранено в Downloads/Zero.</item>
     </plurals>
     <string name="files_save_failed">Не удалось сохранить %1$s: %2$s</string>
     <string name="files_rename_failed">Не удалось переименовать %1$s: %2$s</string>
@@ -3241,12 +3241,12 @@
     <string name="storage_steps_info">То, что показывает «Показать шаги», за последние 3 запуска каждого чата</string>
     <string name="storage_backups">Резервные копии</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">%1$d копия в Downloads/Buddy, не учтена выше</item>
-        <item quantity="few">%1$d копии в Downloads/Buddy, не учтены выше</item>
-        <item quantity="many">%1$d копий в Downloads/Buddy, не учтены выше</item>
-        <item quantity="other">%1$d копии в Downloads/Buddy, не учтены выше</item>
+        <item quantity="one">%1$d копия в Downloads/Zero, не учтена выше</item>
+        <item quantity="few">%1$d копии в Downloads/Zero, не учтены выше</item>
+        <item quantity="many">%1$d копий в Downloads/Zero, не учтены выше</item>
+        <item quantity="other">%1$d копии в Downloads/Zero, не учтены выше</item>
     </plurals>
-    <string name="storage_backups_info">В Downloads/Buddy, сделаны на этом телефоне</string>
+    <string name="storage_backups_info">В Downloads/Zero, сделаны на этом телефоне</string>
     <string name="storage_backup_delete">Удалить эту копию?</string>
     <string name="storage_projects_info">Проекты и собственные папки чатов</string>
     <string name="storage_agent_info">Программа, настройки и разговоры</string>

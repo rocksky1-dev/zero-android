@@ -3193,6 +3193,7 @@ final class Bubble implements ChatHub.Listener {
         confirmDeny.setBackground(rounded(asking ? Ui.CARD : Ui.ERR_SOFT, 16, 0, 0));
         confirmChange.setVisibility(asking ? View.GONE : View.VISIBLE);
         confirmApprove.setVisibility(asking ? View.GONE : View.VISIBLE);
+        if (!asking) confirmApprove.setText(ZeroEdgeOverlay.smartAllowLabel(text));
         if (asking) confirmRow.setPaddingRelative(0, dp(8), 0, 0);
         else confirmRow.setPaddingRelative(0, 0, 0, 0);
         confirmText.setText(text);

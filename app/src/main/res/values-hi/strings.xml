@@ -174,10 +174,10 @@
     <string name="update_later">बाद में</string>
     <string name="update_downloading">डाउनलोड हो रहा है…</string>
     <string name="update_needs_permission">Zero को ऐप इंस्टॉल करने की अनुमति दें, फिर “अपडेट करें” पर दोबारा टैप करें.</string>
-    <string name="update_error_no_apk">इस रिलीज़ में अभी buddy.apk नहीं है.</string>
+    <string name="update_error_no_apk">इस रिलीज़ में अभी Zero.apk नहीं है.</string>
     <string name="update_error_download">डाउनलोड नहीं हो सका (%1$s).</string>
     <string name="update_error_not_newer">डाउनलोड की गई फ़ाइल Zero का नया वर्शन नहीं है, इसलिए उसे नहीं खोला गया.</string>
-    <string name="update_failed_manual">%1$s आप इसे %2$s (buddy.apk) से भी पा सकते हैं या अपने-आप अपडेट पाने के लिए Obtainium का इस्तेमाल कर सकते हैं (%3$s देखें).</string>
+    <string name="update_failed_manual">%1$s आप इसे %2$s (Zero.apk) से भी पा सकते हैं या अपने-आप अपडेट पाने के लिए Obtainium का इस्तेमाल कर सकते हैं (%3$s देखें).</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">सिस्टम</string>
@@ -325,7 +325,7 @@
     <string name="chat_linux_tools">Linux टूल</string>
     <string name="chat_linux_tools_info">Zero के Linux में कमांड, फ़ाइलें और ऐप बिल्ड</string>
     <string name="chat_linux_tools_title">Linux टूल चालू करें?</string>
-    <string name="chat_linux_tools_what">इसके बाद एजेंट कमांड चला सकेगा, पैकेज इंस्टॉल कर सकेगा और ~/.buddy/work में फ़ाइलों में बदलाव कर सकेगा, ताकि वह ऐप बना सके.</string>
+    <string name="chat_linux_tools_what">इसके बाद एजेंट कमांड चला सकेगा, पैकेज इंस्टॉल कर सकेगा और ~/.zero/work में फ़ाइलों में बदलाव कर सकेगा, ताकि वह ऐप बना सके.</string>
     <string name="chat_linux_tools_when">सिर्फ़ इस चैट में, आपके अगले मैसेज से.</string>
     <string name="chat_linux_tools_risk">स्क्रीन पर दिखने वाला कोई नुकसान पहुंचाने वाला मैसेज या वेब पेज, एजेंट को धोखे से कमांड चलाने के लिए उकसा सकता है. भेजने, पोस्ट करने, खरीदने और मिटाने से पहले मंज़ूरी कार्ड तब भी दिखते हैं.</string>
     <string name="chat_linux_tools_turn_on">चालू करें</string>
@@ -867,7 +867,7 @@
     <string name="codex_pair_failed">पेयरिंग कोड नहीं मिल सका: %1$s</string>
     <string name="codex_keeps_stopping">Codex सेशन बार-बार रुक रहा है: %1$s</string>
     <string name="ssh_keeps_stopping">SSH सर्वर बार-बार रुक रहा है: %1$s</string>
-    <string name="ssh_key_added">हो गया. Termux से Zero का Linux खोलने के लिए ssh buddy टाइप करें.</string>
+    <string name="ssh_key_added">हो गया. Termux से Zero का Linux खोलने के लिए ssh zero टाइप करें.</string>
     <string name="ssh_code_expired">यह कमांड पहले ही इस्तेमाल हो चुका है या 10 मिनट से पुराना है. इसे Zero की सेटिंग में फिर से कॉपी करें.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1048,7 +1048,7 @@
     <string name="setup_ssh">Termux से SSH</string>
     <string name="setup_ssh_info">SSH के ज़रिए Termux से Zero का Linux इस्तेमाल करें. सिर्फ़ इस फ़ोन के ऐप ही कनेक्ट कर सकते हैं, और वह भी सिर्फ़ कुंजी से.</string>
     <string name="setup_ssh_active">चल रहा है · पोर्ट %1$d</string>
-    <string name="setup_ssh_how">यह कमांड कॉपी करें और 10 मिनट के अंदर Termux में एक बार चलाएं. उसके बाद, Zero का Linux खोलने के लिए Termux में ssh buddy टाइप करें.</string>
+    <string name="setup_ssh_how">यह कमांड कॉपी करें और 10 मिनट के अंदर Termux में एक बार चलाएं. उसके बाद, Zero का Linux खोलने के लिए Termux में ssh zero टाइप करें.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Termux की पुरानी चैट हटाएं</string>
@@ -1100,7 +1100,7 @@
     <string name="setup_app_permissions">ऐप अनुमतियां</string>
     <string name="setup_app_permissions_info">हर ऐप के लिए चुनें: “भरोसा” से एजेंट वहां बिना पॉप-अप के काम कर सकता है; “सख़्त” का मतलब है कि Send, Pay, Delete… से पहले Zero खुद आपसे पूछेगा.</string>
     <string name="setup_dev_mode">नई चैट में Linux टूल</string>
-    <string name="setup_dev_mode_info">Linux टूल से एजेंट कमांड चला सकता है, पैकेज इंस्टॉल कर सकता है और ~/.buddy/work में फ़ाइलों में बदलाव कर सकता है, ताकि वह ऐप बना सके. नई चैट इसी सेटिंग के साथ शुरू होती हैं; हर चैट में इसे उसके टाइटल के नीचे बदला जा सकता है.</string>
+    <string name="setup_dev_mode_info">Linux टूल से एजेंट कमांड चला सकता है, पैकेज इंस्टॉल कर सकता है और ~/.zero/work में फ़ाइलों में बदलाव कर सकता है, ताकि वह ऐप बना सके. नई चैट इसी सेटिंग के साथ शुरू होती हैं; हर चैट में इसे उसके टाइटल के नीचे बदला जा सकता है.</string>
     <string name="setup_agents_tap">एजेंट को Zero की स्क्रीन पर टैप करने दें</string>
     <string name="setup_agents_tap_info">किसी एजेंट के साथ Zero को परखने के लिए (उदाहरण के लिए Termux में फ़ोन टूल के साथ Claude Code)। तब एजेंट चैट सूची, कोई चैट और यह सेटिंग स्क्रीन इस्तेमाल कर सकते हैं। जो कुछ भी तय करता है कि वे क्या कर सकते हैं, वह आपका ही रहता है: बबल, स्वीकृति कार्ड, Linux टूल, चैट विकल्प और शेड्यूल, और ऐप अनुमतियों, कुंजियों, नियमों, स्किल, बैकग्राउंड मोड और बैकअप की स्क्रीन।</string>
     <string name="setup_ask_new_apps">हर नए ऐप के बारे में पूछें</string>
@@ -1639,7 +1639,7 @@
     <string name="github_sign_out_text">Zero के Linux में git और GitHub CLI की आपके खाते तक पहुँच खत्म हो जाएगी।</string>
     <string name="backup_title">बैकअप और ट्रांसफ़र</string>
     <string name="backup_row">आपकी चैट और सेटिंग एक फ़ाइल में</string>
-    <string name="backup_intro">आपकी चैट, सेटिंग, नियम, तस्वीरें, स्किल, एजेंट के प्रोजेक्ट और हर बातचीत का जो हिस्सा वे रखते हैं, सब Downloads/Buddy में एक फ़ाइल में सेव करता है। इसे यहाँ या किसी दूसरे फ़ोन पर रीस्टोर करें।</string>
+    <string name="backup_intro">आपकी चैट, सेटिंग, नियम, तस्वीरें, स्किल, एजेंट के प्रोजेक्ट और हर बातचीत का जो हिस्सा वे रखते हैं, सब Downloads/Zero में एक फ़ाइल में सेव करता है। इसे यहाँ या किसी दूसरे फ़ोन पर रीस्टोर करें।</string>
     <string name="backup_left_out">साइन इन और API कुंजियाँ इसमें नहीं होतीं: रीस्टोर के बाद फिर से साइन इन करें और अपनी कुंजियाँ जोड़ें। प्रोजेक्ट के build फ़ोल्डर शामिल नहीं होते।</string>
     <string name="backup_now">अभी बैकअप लें</string>
     <string name="backup_restore">बैकअप से रीस्टोर करें</string>
@@ -1647,7 +1647,7 @@
     <string name="backup_restore_text">इस फ़ोन पर आपकी चैट और सेटिंग की जगह बैकअप वाली आ जाएँगी। पूरा होने पर Zero रीस्टार्ट होगा।</string>
     <string name="backup_making">बैकअप हो रहा है… (प्रोजेक्ट में थोड़ा समय लग सकता है)</string>
     <string name="backup_restoring">रीस्टोर हो रहा है…</string>
-    <string name="backup_made">Downloads/Buddy/%1$s में सेव किया गया।</string>
+    <string name="backup_made">Downloads/Zero/%1$s में सेव किया गया।</string>
     <string name="backup_restored">रीस्टोर हो गया। Zero अब रीस्टार्ट हो रहा है।</string>
     <string name="backup_restored_no_linux">आपकी चैट और सेटिंग रीस्टोर हो गईं। इसके Linux वाले हिस्से (स्किल, प्रोजेक्ट, एजेंट के रिकॉर्ड) के लिए Zero का Linux चाहिए: कोई एजेंट सेट अप करें, फिर दोबारा रीस्टोर करें। Zero अब रीस्टार्ट हो रहा है।</string>
     <string name="backup_failed">नहीं हो सका: %1$s</string>
@@ -2092,7 +2092,7 @@
     <string name="share_linux_text">%1$s: अटैचमेंट की 25 MB सीमा से बड़ी। इसके बजाय इसे सीधे Zero के Linux में इस चैट के फ़ोल्डर में भेजें? एजेंट को उसका पाथ मिलेगा, unzip जैसे टूल्स के लिए।</string>
     <string name="share_linux_send">Linux को भेजें</string>
     <string name="chat_linux_files_keep">चैट के बाद भी Linux टूल्स को भेजी गई फ़ाइलें रखें</string>
-    <string name="chat_linux_files_keep_info">चैट हटाने पर वे उसके साथ हटने के बजाय ~/.buddy/work/incoming में चली जाती हैं</string>
+    <string name="chat_linux_files_keep_info">चैट हटाने पर वे उसके साथ हटने के बजाय ~/.zero/work/incoming में चली जाती हैं</string>
     <plurals name="linux_file_more">
         <item quantity="one">%1$d और इंतज़ार में</item>
         <item quantity="other">%1$d और इंतज़ार में</item>
@@ -2523,8 +2523,8 @@
     <string name="files_delete_failed">सब कुछ नहीं मिटाया जा सका। %1$s</string>
     <string name="files_saving">%1$s को Downloads में सेव किया जा रहा है… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d फ़ाइल Downloads/Buddy में सेव की गई।</item>
-        <item quantity="other">%1$d फ़ाइलें Downloads/Buddy में सेव की गईं।</item>
+        <item quantity="one">%1$d फ़ाइल Downloads/Zero में सेव की गई।</item>
+        <item quantity="other">%1$d फ़ाइलें Downloads/Zero में सेव की गईं।</item>
     </plurals>
     <string name="files_save_failed">%1$s को सेव नहीं किया जा सका: %2$s</string>
     <string name="files_rename_failed">%1$s का नाम नहीं बदला जा सका: %2$s</string>
@@ -2753,10 +2753,10 @@
     <string name="storage_steps_info">चरण देखें में जो दिखता है, हर चैट के पिछले 3 रन का</string>
     <string name="storage_backups">बैकअप</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">Downloads/Buddy में %1$d बैकअप, ऊपर नहीं गिना गया</item>
-        <item quantity="other">Downloads/Buddy में %1$d बैकअप, ऊपर नहीं गिने गए</item>
+        <item quantity="one">Downloads/Zero में %1$d बैकअप, ऊपर नहीं गिना गया</item>
+        <item quantity="other">Downloads/Zero में %1$d बैकअप, ऊपर नहीं गिने गए</item>
     </plurals>
-    <string name="storage_backups_info">Downloads/Buddy में, इसी फ़ोन पर बने</string>
+    <string name="storage_backups_info">Downloads/Zero में, इसी फ़ोन पर बने</string>
     <string name="storage_backup_delete">यह बैकअप मिटाएं?</string>
     <string name="storage_projects_info">प्रोजेक्ट और चैट के अपने फ़ोल्डर</string>
     <string name="storage_agent_info">प्रोग्राम, सेटिंग और बातचीत</string>

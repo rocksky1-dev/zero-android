@@ -537,9 +537,9 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         // agent · model · effort: tap to change (it shortens its text when the bar has little room)
         LinearLayout chip = chip(this, "");
         chipText = (TextView) chip.getChildAt(0);
-        chip.setOnClickListener(v -> { // (a chat on Auto: its agents and where each stands)
+        chip.setOnClickListener(v -> { // 3-option clean source selector: OpenCode / Own API / LM Studio
             if (Auto.applies(this, ses)) autoSheet();
-            else chooseModel();
+            else chooseModelSource();
         });
         FrameLayout chipBox = new FrameLayout(this);
         chipBox.addView(chip, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -576,10 +576,23 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         qbp.setMargins(dp(this, 8), dp(this, 6), dp(this, 6), 0);
         pill.addView(quoting.view, qbp);
         pill.addView(input, full());
-        live = iconButton(this, R.drawable.ms_graphic_eq, getString(R.string.live_option), MUTED);
-        live.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)));
-        live.setOnClickListener(v -> startLive());
-        live.setVisibility(CodexLive.available(this, ses) ? View.VISIBLE : View.GONE);
+        live = new ImageButton(this);
+        live.setImageResource(R.drawable.ic_zero_headphones);
+        live.setContentDescription("Zero Live Mode");
+        live.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        live.setPadding(dp(this, 9), dp(this, 9), dp(this, 9), dp(this, 9));
+        android.graphics.drawable.GradientDrawable liveBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF2F7BFF, 0xFF8B5CF6});
+        liveBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        live.setBackground(liveBg);
+        live.setColorFilter(android.graphics.Color.WHITE);
+        live.setElevation(dp(this, 4));
+        LinearLayout.LayoutParams lvp = new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40));
+        lvp.setMarginEnd(dp(this, 6));
+        live.setLayoutParams(lvp);
+        live.setOnClickListener(v -> startActivity(new Intent(this, ZeroLiveActivity.class)));
+        live.setVisibility(View.VISIBLE);
         bar.addView(live);
         // The language the mic listens for, beside it (a tap: the language sheet), with two or more;
         // holding the mic records now (ManualMic)
@@ -1436,7 +1449,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     private java.util.List<String[]> agents() {
         java.util.List<String[]> agents = new java.util.ArrayList<>();
         for (Account a : Account.ALL) {
-            if (a.agent.equals(ses.backend) || SetupState.signedIn(this, a.agent)) agents.add(new String[]{a.agent, a.name()});
+            if (a.agent.equals("opencode") || a.agent.equals(ses.backend)) agents.add(new String[]{a.agent, a.name()});
         }
         return agents;
     }
@@ -1502,6 +1515,262 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 c.addView(u, up);
             }
         }
+        // Offline LM Studio & Own API Model shortcuts inside agent switcher
+        LinearLayout lm = row(this);
+        lm.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
+        lm.setBackgroundResource(ripple(this, false));
+        lm.addView(iconTile(this, R.drawable.ms_memory));
+        LinearLayout lmt = column(this);
+        lmt.setPaddingRelative(dp(this, 14), 0, 0, 0);
+        lmt.addView(title(this, "LM Studio", 15));
+        lmt.addView(text(this, "Offline & local models", 12, MUTED));
+        lm.addView(lmt, weight1());
+        lm.setOnClickListener(v -> {
+            d[0].dismiss();
+            startActivity(new Intent(this, OnPhoneActivity.class));
+        });
+        c.addView(lm, full());
+
+        LinearLayout api = row(this);
+        api.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
+        api.setBackgroundResource(ripple(this, false));
+        api.addView(iconTile(this, R.drawable.ms_key));
+        LinearLayout apit = column(this);
+        apit.setPaddingRelative(dp(this, 14), 0, 0, 0);
+        apit.addView(title(this, "Own API Model", 15));
+        apit.addView(text(this, "OpenRouter, NVIDIA NIM, Gemini, GPT, Anthropic", 12, MUTED));
+        api.addView(apit, weight1());
+        api.setOnClickListener(v -> {
+            d[0].dismiss();
+            startActivity(new Intent(this, ConnectionActivity.class));
+        });
+        c.addView(api, full());
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
+    }
+
+    /** Clean 3-option model source selector: OpenCode, Own API Model, LM Studio (with • Selected badge). */
+    private void chooseModelSource() {
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "Choose Model Source", 18));
+        TextView sub = text(this, "Pick where Zero should load your models from", 13, MUTED);
+        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 12));
+        c.addView(sub);
+
+        String eff = Models.effective(ses);
+        Providers.P curP = Providers.of(eff);
+        boolean isLm = curP != null && curP.name != null && curP.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio");
+        boolean isApi = curP != null && !isLm;
+        boolean isOpen = !isLm && !isApi;
+
+        c.addView(sourceCard("OpenCode", "Free & built-in agent models", isOpen, () -> {
+            d[0].dismiss();
+            chooseModel();
+        }), full());
+
+        c.addView(sourceCard("Own API Model", "Gemini, OpenRouter, NVIDIA NIM, OpenAI, Anthropic", isApi, () -> {
+            d[0].dismiss();
+            chooseApiModel();
+        }), full());
+
+        c.addView(sourceCard("LM Studio", "Offline local models via PC/Mac server", isLm, () -> {
+            d[0].dismiss();
+            chooseLmStudioModel();
+        }), full());
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
+    }
+
+    private View sourceCard(String label, String hint, boolean selected, Runnable onTap) {
+        LinearLayout card = row(this);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(this, 14), dp(this, 14), dp(this, 14), dp(this, 14));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(selected ? 0xFFEAF3FF : (DARK ? 0xFF1A2233 : 0xFFF7FAFF));
+        bg.setCornerRadius(dp(this, 16));
+        bg.setStroke(dp(this, selected ? 2 : 1), selected ? 0xFF1A7CFF : (DARK ? 0xFF2B3548 : 0xFFDCE6FF));
+        card.setBackground(bg);
+
+        LinearLayout tx = column(this);
+        TextView t = text(this, label, 15, TEXT);
+        t.setTypeface(sans(this, 700));
+        tx.addView(t);
+        tx.addView(text(this, hint, 12, MUTED));
+        card.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (selected) {
+            TextView badge = text(this, "• Selected", 12, 0xFF1565F5);
+            badge.setTypeface(sans(this, 700));
+            badge.setPadding(dp(this, 10), dp(this, 4), dp(this, 10), dp(this, 4));
+            android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable();
+            bb.setColor(0xFFDCEAFF);
+            bb.setCornerRadius(dp(this, 99));
+            badge.setBackground(bb);
+            card.addView(badge);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(this, 10);
+        LinearLayout wrap = column(this);
+        wrap.addView(card, lp);
+        card.setOnClickListener(v -> onTap.run());
+        return wrap;
+    }
+
+    private void chooseApiModel() {
+        Providers.refresh(this);
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "Own API Models", 18));
+        TextView sub = text(this, "Models fetched from your saved API keys", 13, MUTED);
+        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 10));
+        c.addView(sub);
+
+        int count = 0;
+        for (final Providers.P p : Providers.all()) {
+            if (p.name != null && p.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio")) continue;
+            java.util.List<String[]> opts = Models.options(ses.backend, true);
+            boolean hasAny = false;
+            for (String[] o : opts) {
+                if (o[0] != null && o[0].startsWith(p.id + "/")) {
+                    if (!hasAny) {
+                        c.addView(sectionLabel(this, p.name));
+                        hasAny = true;
+                    }
+                    count++;
+                    final String val = o[0];
+                    TextView row = text(this, o[1], 14, TEXT);
+                    row.setPadding(dp(this, 12), dp(this, 11), dp(this, 12), dp(this, 11));
+                    row.setOnClickListener(v -> {
+                        d[0].dismiss();
+                        hub.setModel(ses, val);
+                        refresh();
+                    });
+                    c.addView(row, full());
+                }
+            }
+        }
+        if (count == 0) {
+            c.addView(text(this, "No API key models configured yet. Add Gemini, OpenRouter, NVIDIA NIM, OpenAI, or Anthropic in Settings.", 13, MUTED));
+        }
+        Button manage = button(this, "Add / Manage API Keys", true);
+        manage.setOnClickListener(v -> {
+            d[0].dismiss();
+            startActivity(new Intent(this, SetupActivity.class).putExtra("page", "agents"));
+        });
+        LinearLayout.LayoutParams mp = full();
+        mp.topMargin = dp(this, 12);
+        c.addView(manage, mp);
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
+    }
+
+    private void chooseLmStudioModel() {
+        Providers.refresh(this);
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "LM Studio & Local .gguf", 18));
+        TextView sub = text(this, "Use LM Studio on Wi-Fi, drop a .gguf from your phone, or download from Hugging Face", 12.5f, MUTED);
+        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 10));
+        c.addView(sub);
+
+        // Quick Action buttons: Drop .gguf & Download from Hugging Face
+        LinearLayout actRow = row(this);
+        Button dropBtn = button(this, "Drop / Pick .gguf", true);
+        dropBtn.setOnClickListener(v -> {
+            d[0].dismiss();
+            ZeroLocalModels.openFilePicker(this);
+        });
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        dlp.setMarginEnd(dp(this, 6));
+        actRow.addView(dropBtn, dlp);
+
+        Button hfBtn = button(this, "Hugging Face ↓", true);
+        hfBtn.setOnClickListener(v -> {
+            d[0].dismiss();
+            ZeroLocalModels.showHfDownloadDialog(this, this::chooseLmStudioModel);
+        });
+        actRow.addView(hfBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        c.addView(actRow, full());
+
+        // Device .gguf models section
+        java.util.List<java.io.File> localFiles = ZeroLocalModels.listModels(this);
+        if (!localFiles.isEmpty()) {
+            TextView ll = sectionLabel(this, "Saved on Device (.gguf)");
+            ll.setPaddingRelative(0, dp(this, 12), 0, dp(this, 4));
+            c.addView(ll);
+            for (final java.io.File f : localFiles) {
+                LinearLayout fr = row(this);
+                fr.setGravity(Gravity.CENTER_VERTICAL);
+                fr.setPadding(dp(this, 10), dp(this, 8), dp(this, 10), dp(this, 8));
+                android.graphics.drawable.GradientDrawable fbg = new android.graphics.drawable.GradientDrawable();
+                fbg.setColor(0xFFF2F6FF);
+                fbg.setCornerRadius(dp(this, 12));
+                fr.setBackground(fbg);
+
+                LinearLayout tx = column(this);
+                TextView fn = text(this, f.getName(), 13, TEXT);
+                fn.setTypeface(sans(this, 600));
+                tx.addView(fn);
+                tx.addView(text(this, ZeroLocalModels.formatBytes(f.length()) + " • Tap to copy llama-server cmd", 11, MUTED));
+                fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                TextView del = text(this, "✕", 14, 0xFFE11D48);
+                del.setPadding(dp(this, 10), dp(this, 6), dp(this, 6), dp(this, 6));
+                del.setOnClickListener(v -> {
+                    f.delete();
+                    d[0].dismiss();
+                    chooseLmStudioModel();
+                });
+                fr.addView(del);
+                fr.setOnClickListener(v -> ZeroLocalModels.copyRunCommand(this, f));
+
+                LinearLayout.LayoutParams frp = full();
+                frp.bottomMargin = dp(this, 6);
+                c.addView(fr, frp);
+            }
+        }
+
+        // Connected LM Studio / local server models
+        int count = 0;
+        for (final Providers.P p : Providers.all()) {
+            if (p.name == null) continue;
+            String low = p.name.toLowerCase(java.util.Locale.ROOT);
+            if (!low.contains("lm studio") && !low.contains("llama.cpp")) continue;
+            java.util.List<String[]> opts = Models.options(ses.backend, true);
+            for (String[] o : opts) {
+                if (o[0] != null && o[0].startsWith(p.id + "/")) {
+                    if (count == 0) {
+                        TextView sl = sectionLabel(this, "Live Server Models");
+                        sl.setPaddingRelative(0, dp(this, 10), 0, dp(this, 2));
+                        c.addView(sl);
+                    }
+                    count++;
+                    final String val = o[0];
+                    TextView row = text(this, o[1] + "  (" + p.name + ")", 14, TEXT);
+                    row.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+                    row.setOnClickListener(v -> {
+                        d[0].dismiss();
+                        hub.setModel(ses, val);
+                        refresh();
+                    });
+                    c.addView(row, full());
+                }
+            }
+        }
+        Button setup = button(this, "Configure Server URL (LM Studio / llama.cpp)", false);
+        setup.setOnClickListener(v -> {
+            d[0].dismiss();
+            startActivity(new Intent(this, SetupActivity.class).putExtra("page", "agents"));
+        });
+        LinearLayout.LayoutParams sp = full();
+        sp.topMargin = dp(this, 10);
+        c.addView(setup, sp);
+
         d[0] = bottomSheet(this, c);
         d[0].show();
     }
@@ -3990,6 +4259,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         Sessions.Session busy = WorkLine.busyMember(hub, ses);
         // (what goes on, and how long it has worked unless the line says a wait of its own or the engine's work)
         window.refresh(ses.running || busy != null, WorkLine.line(this, ses, busy), WorkLine.timed(ses, busy));
+        if (zeroActivity != null) zeroActivity.updateForSession(ses, busy);
         // its page and its hidden screen are in its running step while it works (paused in the page by the user: the
         // page's own card stays, with its Continue)
         BuddyService svc = BuddyService.get();
@@ -4103,9 +4373,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         options.setImageTintList(ColorStateList.valueOf(ses.awake || ses.schedule != null || !ses.allowed.isEmpty() ? ACCENT : MUTED));
         if (hint != null) hint.setText(hintText());
         if (zeroActivity != null) {
-            boolean active = ses.running || Team.working(hub, ses);
-            String st = ses.status == null || ses.status.isEmpty() ? "" : ses.status;
-            zeroActivity.update(active, st);
+            zeroActivity.updateForSession(ses, WorkLine.busyMember(hub, ses));
         }
         // (a team's members can work while the chat's own agent doesn't: the line and its Stop are theirs then)
         Sessions.Session busy = WorkLine.busyMember(hub, ses);
@@ -4574,6 +4842,10 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     @Override
     protected void onActivityResult(int code, int result, android.content.Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == ZeroLocalModels.REQ_GGUF && result == RESULT_OK && data != null) {
+            ZeroLocalModels.handlePickedFile(this, data.getData(), this::chooseLmStudioModel);
+            return;
+        }
         if (code == REQ_BROWSE) { // back from Files
             // (a file deleted there can't stay named in the next message)
             for (String p : new java.util.ArrayList<>(pendingLinux)) {

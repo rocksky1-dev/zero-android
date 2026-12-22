@@ -238,12 +238,12 @@
     <!-- "Update" = the button (update_action). -->
     <string name="update_needs_permission">请允许 Zero 安装应用，然后再次点按“更新”。</string>
     <!-- Why an update failed (%1$s of update_failed_manual). buddy.apk is a file name. -->
-    <string name="update_error_no_apk">此版本尚未提供 buddy.apk。</string>
+    <string name="update_error_no_apk">此版本尚未提供 Zero.apk。</string>
     <!-- %1$s = the system's technical error message (usually English). -->
     <string name="update_error_download">下载失败（%1$s）。</string>
     <string name="update_error_not_newer">下载的文件不是更新版本的 Zero，因此没有打开。</string>
     <!-- Message after a failed update. %1$s = what went wrong (an update_error_ sentence); %2$s = the web address of the latest release; %3$s = the web address of the update instructions. Obtainium is an app name. -->
-    <string name="update_failed_manual">%1$s你也可以从 %2$s 获取（buddy.apk），或使用 Obtainium 自动更新（参见 %3$s）。</string>
+    <string name="update_failed_manual">%1$s你也可以从 %2$s 获取（Zero.apk），或使用 Obtainium 自动更新（参见 %3$s）。</string>
 
     <!-- Settings, Appearance: option names. -->
     <!-- Light/dark mode, segmented control: keep short. System = follow the phone's setting. -->
@@ -448,7 +448,7 @@
     <!-- Title of the sheet that opens when the user turns Linux tools on in a chat. -->
     <string name="chat_linux_tools_title">开启 Linux 工具？</string>
     <!-- ~/.buddy/work is a folder: keep it as is. -->
-    <string name="chat_linux_tools_what">智能体将可以运行命令、安装软件包，并编辑 ~/.buddy/work 中的文件，从而能够开发应用。</string>
+    <string name="chat_linux_tools_what">智能体将可以运行命令、安装软件包，并编辑 ~/.zero/work 中的文件，从而能够开发应用。</string>
     <!-- When the change applies: a task already running goes on as it was. -->
     <string name="chat_linux_tools_when">仅限此对话，从你的下一条消息开始生效。</string>
     <!-- "it" = the agent. -->
@@ -1135,7 +1135,7 @@
     <string name="codex_pair_failed">无法获取配对码：%1$s</string>
     <string name="codex_keeps_stopping">Codex 会话不断停止：%1$s</string>
     <string name="ssh_keeps_stopping">SSH 服务器不断停止：%1$s</string>
-    <string name="ssh_key_added">完成。要从 Termux 打开 Zero 的 Linux，请输入 ssh buddy。</string>
+    <string name="ssh_key_added">完成。要从 Termux 打开 Zero 的 Linux，请输入 ssh zero。</string>
     <string name="ssh_code_expired">这条命令已经用过，或已超过 10 分钟。请在 Zero 的“设置”中重新复制。</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1355,7 +1355,7 @@
     <string name="setup_ssh">从 Termux 使用 SSH</string>
     <string name="setup_ssh_info">通过 SSH 在 Termux 中使用 Zero 的 Linux。只有这部手机上的应用能连接，而且必须使用密钥。</string>
     <string name="setup_ssh_active">运行中 · 端口 %1$d</string>
-    <string name="setup_ssh_how">复制这条命令，并在 10 分钟内在 Termux 中运行一次。之后，在 Termux 中输入 ssh buddy 即可打开 Zero 的 Linux。</string>
+    <string name="setup_ssh_how">复制这条命令，并在 10 分钟内在 Termux 中运行一次。之后，在 Termux 中输入 ssh zero 即可打开 Zero 的 Linux。</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">移除旧的 Termux 对话</string>
@@ -1422,7 +1422,7 @@
     <string name="setup_app_permissions_info">按应用选择：“信任”让智能体在其中直接操作、不弹窗；“严格”表示 Zero 会在点按发送、支付、删除等按钮前亲自询问你。</string>
     <!-- Settings switch: whether new chats start with Linux tools (chat_linux_tools); each chat can change it. -->
     <string name="setup_dev_mode">新对话中的 Linux 工具</string>
-    <string name="setup_dev_mode_info">开启 Linux 工具后，智能体可以运行命令、安装软件包，并编辑 ~/.buddy/work 中的文件，从而能够开发应用。新对话会以此设置开始；每个对话都可以在标题下方单独更改。</string>
+    <string name="setup_dev_mode_info">开启 Linux 工具后，智能体可以运行命令、安装软件包，并编辑 ~/.zero/work 中的文件，从而能够开发应用。新对话会以此设置开始；每个对话都可以在标题下方单独更改。</string>
     <string name="setup_agents_tap">允许智能体点按 Zero 的界面</string>
     <!-- "App permissions" is the name of a screen in Buddy. -->
     <string name="setup_agents_tap_info">用于让智能体测试 Zero（例如 Termux 中带手机工具的 Claude Code）。开启后，智能体可以使用对话列表、对话和这个设置界面。凡是决定它们能做什么的部分仍只归你操作：气泡、批准卡片、Linux 工具、对话选项和定时任务，以及应用权限、密钥、规则、技能、后台模式和备份等界面。</string>
@@ -2065,7 +2065,7 @@
     <string name="github_sign_out_text">Zero 的 Linux 中的 git 和 GitHub CLI 将无法再访问你的账号。</string>
     <string name="backup_title">备份与迁移</string>
     <string name="backup_row">你的对话和设置存成一个文件</string>
-    <string name="backup_intro">将你的对话、设置、规则、图片、技能、智能体的项目以及它们为每段对话保留的内容保存到 Downloads/Buddy 中的一个文件里。可在这里或另一部手机上恢复。</string>
+    <string name="backup_intro">将你的对话、设置、规则、图片、技能、智能体的项目以及它们为每段对话保留的内容保存到 Downloads/Zero 中的一个文件里。可在这里或另一部手机上恢复。</string>
     <string name="backup_left_out">不包含登录信息和 API 密钥：恢复后请重新登录并添加密钥。项目不包含构建文件夹。</string>
     <string name="backup_now">立即备份</string>
     <string name="backup_restore">从备份恢复</string>
@@ -2073,7 +2073,7 @@
     <string name="backup_restore_text">这部手机上的对话和设置将被备份中的内容替换。完成后 Zero 会重启。</string>
     <string name="backup_making">正在备份…（项目可能需要一些时间）</string>
     <string name="backup_restoring">正在恢复…</string>
-    <string name="backup_made">已保存到 Downloads/Buddy/%1$s。</string>
+    <string name="backup_made">已保存到 Downloads/Zero/%1$s。</string>
     <string name="backup_restored">已恢复。Zero 现在重启。</string>
     <string name="backup_restored_no_linux">已恢复你的对话和设置。其中的 Linux 部分（技能、项目、智能体的记录）需要 Zero 的 Linux：请设置一个智能体，然后再恢复一次。Zero 现在重启。</string>
     <string name="backup_failed">没有成功：%1$s</string>
@@ -2516,7 +2516,7 @@
     <string name="share_linux_text">%1$s：超过附件的 25 MB 上限。改为直接发送到 Zero 的 Linux 中此聊天的文件夹？智能体会拿到路径，供 unzip 等工具使用。</string>
     <string name="share_linux_send">发送到 Linux</string>
     <string name="chat_linux_files_keep">聊天结束后保留发送到 Linux 的文件</string>
-    <string name="chat_linux_files_keep_info">删除聊天时，它们会移到 ~/.buddy/work/incoming，而不是随聊天一起删除</string>
+    <string name="chat_linux_files_keep_info">删除聊天时，它们会移到 ~/.zero/work/incoming，而不是随聊天一起删除</string>
     <plurals name="linux_file_more">
         <item quantity="other">还有 %1$d 个在等待</item>
     </plurals>
@@ -2940,7 +2940,7 @@
     <string name="files_delete_failed">未能全部删除。%1$s</string>
     <string name="files_saving">正在将 %1$s 保存到 Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="other">已将 %1$d 个文件保存到 Downloads/Buddy。</item>
+        <item quantity="other">已将 %1$d 个文件保存到 Downloads/Zero。</item>
     </plurals>
     <string name="files_save_failed">无法保存 %1$s：%2$s</string>
     <string name="files_rename_failed">无法重命名 %1$s：%2$s</string>
@@ -3166,9 +3166,9 @@
     <string name="storage_steps_info">“查看步骤”显示的内容，每个对话最近 3 次运行</string>
     <string name="storage_backups">备份</string>
     <plurals name="storage_backups_count">
-        <item quantity="other">Downloads/Buddy 中有 %1$d 个备份，未计入上方</item>
+        <item quantity="other">Downloads/Zero 中有 %1$d 个备份，未计入上方</item>
     </plurals>
-    <string name="storage_backups_info">在 Downloads/Buddy 中，由这部手机创建</string>
+    <string name="storage_backups_info">在 Downloads/Zero 中，由这部手机创建</string>
     <string name="storage_backup_delete">删除此备份？</string>
     <string name="storage_projects_info">项目和对话自己的文件夹</string>
     <string name="storage_agent_info">程序、设置和对话记录</string>

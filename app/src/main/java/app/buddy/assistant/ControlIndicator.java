@@ -24,11 +24,13 @@ final class ControlIndicator {
     private static final long IDLE_EXTERNAL_MS = 15_000, IDLE_BUDDY_MS = 4_000, TICK_MS = 1_000;
 
     private final BuddyService svc;
+    private final ZeroEdgeOverlay edgeOverlay;
     private boolean active;
     private long lastActivity;
 
     ControlIndicator(BuddyService svc) {
         this.svc = svc;
+        this.edgeOverlay = new ZeroEdgeOverlay(svc);
     }
 
     boolean active() {
@@ -43,10 +45,17 @@ final class ControlIndicator {
     /** A phone tool is being used (main thread). */
     void onActivity() {
         lastActivity = SystemClock.elapsedRealtime();
-        if (active) return;
+        ChatHub hub = ChatHub.get(svc);
+        String liveStep = hub != null && hub.sessions.current != null && hub.sessions.current.status != null
+                ? hub.sessions.current.status : "Zero is working…";
+        if (active) {
+            edgeOverlay.updateStep(liveStep);
+            return;
+        }
         active = true;
         Bubble b = svc.bubble();
         if (b != null) b.setControlling(true);
+        edgeOverlay.show(liveStep);
         notifyChip();
         svc.onControlChanged();
         svc.autoPauser().start(); // the user taking the phone back pauses it
@@ -78,6 +87,7 @@ final class ControlIndicator {
         active = false;
         svc.mainHandler().removeCallbacks(tick);
         svc.autoPauser().stop();
+        edgeOverlay.hide();
         Bubble b = svc.bubble();
         if (b != null) b.setControlling(false);
         svc.getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);

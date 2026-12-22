@@ -320,6 +320,13 @@
             android:turnScreenOn="true"
             android:taskAffinity="" />
 
+        <activity
+            android:name=".ZeroLiveActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Buddy" />
+
         <service
             android:name=".BuddyService"
             android:exported="true"

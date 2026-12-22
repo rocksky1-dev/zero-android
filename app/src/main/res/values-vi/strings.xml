@@ -242,12 +242,12 @@
     <!-- "Update" = the button (update_action). -->
     <string name="update_needs_permission">Cho phép Zero cài ứng dụng, rồi nhấn Cập nhật lần nữa.</string>
     <!-- Why an update failed (%1$s of update_failed_manual). buddy.apk is a file name. -->
-    <string name="update_error_no_apk">Bản phát hành này chưa có buddy.apk.</string>
+    <string name="update_error_no_apk">Bản phát hành này chưa có Zero.apk.</string>
     <!-- %1$s = the system's technical error message (usually English). -->
     <string name="update_error_download">Tải về thất bại (%1$s).</string>
     <string name="update_error_not_newer">Tệp đã tải không phải bản Zero mới hơn, nên không được mở.</string>
     <!-- Message after a failed update. %1$s = what went wrong (an update_error_ sentence); %2$s = the web address of the latest release; %3$s = the web address of the update instructions. Obtainium is an app name. -->
-    <string name="update_failed_manual">%1$s Bạn cũng có thể tải tại %2$s (buddy.apk), hoặc dùng Obtainium để tự động cập nhật (xem %3$s).</string>
+    <string name="update_failed_manual">%1$s Bạn cũng có thể tải tại %2$s (Zero.apk), hoặc dùng Obtainium để tự động cập nhật (xem %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <!-- Light/dark mode, segmented control: keep short. System = follow the phone's setting. -->
@@ -462,7 +462,7 @@
     <!-- Title of the sheet that opens when the user turns Linux tools on in a chat. -->
     <string name="chat_linux_tools_title">Bật công cụ Linux?</string>
     <!-- ~/.buddy/work is a folder: keep it as is. -->
-    <string name="chat_linux_tools_what">Khi đó agent có thể chạy lệnh, cài gói và sửa tệp trong ~/.buddy/work, nên nó có thể dựng ứng dụng.</string>
+    <string name="chat_linux_tools_what">Khi đó agent có thể chạy lệnh, cài gói và sửa tệp trong ~/.zero/work, nên nó có thể dựng ứng dụng.</string>
     <!-- When the change applies: a task already running goes on as it was. -->
     <string name="chat_linux_tools_when">Chỉ trong cuộc trò chuyện này, từ tin nhắn tiếp theo của bạn.</string>
     <!-- "it" = the agent. -->
@@ -1192,7 +1192,7 @@
     <!-- %1$s = the server's last message, in English. -->
     <string name="ssh_keeps_stopping">Máy chủ SSH cứ bị dừng: %1$s</string>
     <!-- Shown in Termux after the copied command ran, and as a toast. "ssh buddy" is a command: keep it as is. -->
-    <string name="ssh_key_added">Xong. Để mở Linux của Zero từ Termux, hãy gõ ssh buddy.</string>
+    <string name="ssh_key_added">Xong. Để mở Linux của Zero từ Termux, hãy gõ ssh zero.</string>
     <!-- Shown in Termux when the copied command was already used or is too old. -->
     <string name="ssh_code_expired">Lệnh này đã được dùng hoặc đã quá 10 phút. Hãy sao chép lại trong Cài đặt của Zero.</string>
 
@@ -1421,7 +1421,7 @@
     <!-- Status, lowercase. %1$d = a port number. -->
     <string name="setup_ssh_active">đang chạy · cổng %1$d</string>
     <!-- "ssh buddy" is a command: keep it as is. -->
-    <string name="setup_ssh_how">Sao chép lệnh này và chạy một lần trong Termux, trong vòng 10 phút. Sau đó, gõ ssh buddy trong Termux để mở Linux của Zero.</string>
+    <string name="setup_ssh_how">Sao chép lệnh này và chạy một lần trong Termux, trong vòng 10 phút. Sau đó, gõ ssh zero trong Termux để mở Linux của Zero.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Gỡ các cuộc trò chuyện Termux cũ</string>
@@ -1491,7 +1491,7 @@
     <string name="setup_rules_info">Để agent hành động khi có thông báo đến: trả lời tin nhắn, thêm một đơn giao hàng vào lịch…</string>
     <!-- Settings switch: whether new chats start with Linux tools (chat_linux_tools); each chat can change it. -->
     <string name="setup_dev_mode">Công cụ Linux trong trò chuyện mới</string>
-    <string name="setup_dev_mode_info">Công cụ Linux cho agent chạy lệnh, cài gói và sửa tệp trong ~/.buddy/work, nên nó có thể dựng ứng dụng. Các cuộc trò chuyện mới bắt đầu với cài đặt này; mỗi cuộc trò chuyện có thể đổi nó dưới tiêu đề.</string>
+    <string name="setup_dev_mode_info">Công cụ Linux cho agent chạy lệnh, cài gói và sửa tệp trong ~/.zero/work, nên nó có thể dựng ứng dụng. Các cuộc trò chuyện mới bắt đầu với cài đặt này; mỗi cuộc trò chuyện có thể đổi nó dưới tiêu đề.</string>
     <string name="setup_agents_tap">Cho agent nhấn vào màn hình của Zero</string>
     <!-- "App permissions" is the name of a screen in Buddy. -->
     <string name="setup_agents_tap_info">Để thử Zero với một tác nhân (ví dụ Claude Code trong Termux với các công cụ điện thoại). Khi đó các tác nhân có thể dùng danh sách trò chuyện, một cuộc trò chuyện và màn hình Cài đặt này. Mọi thứ quyết định chúng được làm gì vẫn là của bạn: bong bóng, thẻ phê duyệt, công cụ Linux, tùy chọn trò chuyện và lịch, cùng các màn hình quyền ứng dụng, khóa, quy tắc, kỹ năng, chế độ nền và sao lưu.</string>
@@ -2266,7 +2266,7 @@
     <string name="github_sign_out_text">git và GitHub CLI trong Linux của Zero sẽ mất quyền truy cập tài khoản của bạn.</string>
     <string name="backup_title">Sao lưu và chuyển máy</string>
     <string name="backup_row">Cuộc trò chuyện và cài đặt của bạn trong một tệp</string>
-    <string name="backup_intro">Lưu các cuộc trò chuyện, cài đặt, quy tắc, ảnh, kỹ năng, dự án của agent và những gì chúng lưu về từng cuộc hội thoại vào một tệp trong Downloads/Buddy. Khôi phục tại đây hoặc trên điện thoại khác.</string>
+    <string name="backup_intro">Lưu các cuộc trò chuyện, cài đặt, quy tắc, ảnh, kỹ năng, dự án của agent và những gì chúng lưu về từng cuộc hội thoại vào một tệp trong Downloads/Zero. Khôi phục tại đây hoặc trên điện thoại khác.</string>
     <string name="backup_left_out">Thông tin đăng nhập và khóa API không có trong tệp: hãy đăng nhập lại và thêm khóa sau khi khôi phục. Dự án không kèm thư mục build.</string>
     <string name="backup_now">Sao lưu ngay</string>
     <string name="backup_restore">Khôi phục từ bản sao lưu</string>
@@ -2274,7 +2274,7 @@
     <string name="backup_restore_text">Các cuộc trò chuyện và cài đặt trên điện thoại này sẽ bị thay bằng bản sao lưu. Zero sẽ khởi động lại khi xong.</string>
     <string name="backup_making">Đang sao lưu… (dự án có thể mất một lúc)</string>
     <string name="backup_restoring">Đang khôi phục…</string>
-    <string name="backup_made">Đã lưu vào Downloads/Buddy/%1$s.</string>
+    <string name="backup_made">Đã lưu vào Downloads/Zero/%1$s.</string>
     <string name="backup_restored">Đã khôi phục. Zero khởi động lại ngay bây giờ.</string>
     <string name="backup_restored_no_linux">Đã khôi phục các cuộc trò chuyện và cài đặt. Phần Linux (kỹ năng, dự án, dữ liệu của agent) cần Linux của Zero: hãy thiết lập một agent, rồi khôi phục lại. Zero khởi động lại ngay bây giờ.</string>
     <string name="backup_failed">Không thành công: %1$s</string>
@@ -2654,7 +2654,7 @@
     <string name="share_linux_text">%1$s: lớn hơn giới hạn 25 MB của tệp đính kèm. Gửi thẳng vào thư mục của cuộc trò chuyện này trong Linux của Zero thay vào đó? Tác nhân nhận đường dẫn, cho các công cụ như unzip.</string>
     <string name="share_linux_send">Gửi tới Linux</string>
     <string name="chat_linux_files_keep">Giữ tệp đã gửi tới công cụ Linux sau cuộc trò chuyện</string>
-    <string name="chat_linux_files_keep_info">Khi xóa cuộc trò chuyện, chúng chuyển sang ~/.buddy/work/incoming thay vì bị xóa theo</string>
+    <string name="chat_linux_files_keep_info">Khi xóa cuộc trò chuyện, chúng chuyển sang ~/.zero/work/incoming thay vì bị xóa theo</string>
     <plurals name="linux_file_more">
         <item quantity="other">còn %1$d đang chờ</item>
     </plurals>
@@ -3078,7 +3078,7 @@
     <string name="files_delete_failed">Không xóa được hết. %1$s</string>
     <string name="files_saving">Đang lưu %1$s vào Tải xuống… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="other">Đã lưu %1$d tệp vào Downloads/Buddy.</item>
+        <item quantity="other">Đã lưu %1$d tệp vào Downloads/Zero.</item>
     </plurals>
     <string name="files_save_failed">Không lưu được %1$s: %2$s</string>
     <string name="files_rename_failed">Không đổi tên được %1$s: %2$s</string>
@@ -3304,9 +3304,9 @@
     <string name="storage_steps_info">Những gì Xem các bước hiển thị, cho 3 lần chạy gần nhất của mỗi cuộc trò chuyện</string>
     <string name="storage_backups">Bản sao lưu</string>
     <plurals name="storage_backups_count">
-        <item quantity="other">%1$d bản sao lưu trong Downloads/Buddy, không tính ở trên</item>
+        <item quantity="other">%1$d bản sao lưu trong Downloads/Zero, không tính ở trên</item>
     </plurals>
-    <string name="storage_backups_info">Trong Downloads/Buddy, tạo trên điện thoại này</string>
+    <string name="storage_backups_info">Trong Downloads/Zero, tạo trên điện thoại này</string>
     <string name="storage_backup_delete">Xóa bản sao lưu này?</string>
     <string name="storage_projects_info">Dự án và thư mục riêng của các cuộc trò chuyện</string>
     <string name="storage_agent_info">Chương trình, cài đặt và cuộc hội thoại</string>

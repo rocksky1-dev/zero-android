@@ -172,10 +172,10 @@
     <string name="update_later">後で</string>
     <string name="update_downloading">ダウンロード中…</string>
     <string name="update_needs_permission">Zero に「不明なアプリのインストール」を許可してから、もう一度「アップデート」をタップしてください。</string>
-    <string name="update_error_no_apk">このリリースにはまだ buddy.apk がありません。</string>
+    <string name="update_error_no_apk">このリリースにはまだ Zero.apk がありません。</string>
     <string name="update_error_download">ダウンロードに失敗しました（%1$s）。</string>
     <string name="update_error_not_newer">ダウンロードしたファイルは新しいバージョンの Zero ではないため、開きませんでした。</string>
-    <string name="update_failed_manual">%1$s %2$s（buddy.apk）から入手することもできます。Obtainium を使うと自動でアップデートできます（%3$s を参照）。</string>
+    <string name="update_failed_manual">%1$s %2$s（Zero.apk）から入手することもできます。Obtainium を使うと自動でアップデートできます（%3$s を参照）。</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">システム</string>
@@ -324,7 +324,7 @@
     <string name="chat_linux_tools">Linux ツール</string>
     <string name="chat_linux_tools_info">Zero の Linux でのコマンド実行、ファイル編集、アプリのビルド</string>
     <string name="chat_linux_tools_title">Linux ツールをオンにしますか？</string>
-    <string name="chat_linux_tools_what">エージェントがコマンドの実行、パッケージのインストール、~/.buddy/work 内のファイル編集を行えるようになり、アプリのビルドもできます。</string>
+    <string name="chat_linux_tools_what">エージェントがコマンドの実行、パッケージのインストール、~/.zero/work 内のファイル編集を行えるようになり、アプリのビルドもできます。</string>
     <string name="chat_linux_tools_when">このチャットのみで、次のメッセージから有効になります。</string>
     <string name="chat_linux_tools_risk">画面上の悪意のあるメッセージやウェブページが、エージェントをだましてコマンドを実行させようとするおそれがあります。送信、投稿、購入、削除は引き続き承認カードで保護されます。</string>
     <string name="chat_linux_tools_turn_on">オンにする</string>
@@ -862,7 +862,7 @@
     <string name="codex_pair_failed">ペアリングコードを取得できませんでした：%1$s</string>
     <string name="codex_keeps_stopping">Codex セッションが何度も停止します：%1$s</string>
     <string name="ssh_keeps_stopping">SSH サーバーが何度も停止します：%1$s</string>
-    <string name="ssh_key_added">完了しました。Termux から Zero の Linux を開くには、ssh buddy と入力してください。</string>
+    <string name="ssh_key_added">完了しました。Termux から Zero の Linux を開くには、ssh zero と入力してください。</string>
     <string name="ssh_code_expired">このコマンドは使用済みか、10 分以上経過しています。Zero の「設定」でもう一度コピーしてください。</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1044,7 +1044,7 @@
     <string name="setup_ssh">Termux から SSH</string>
     <string name="setup_ssh_info">SSH で Termux から Zero の Linux を使えます。接続できるのはこのスマートフォンのアプリだけで、鍵が必要です。</string>
     <string name="setup_ssh_active">実行中 · ポート %1$d</string>
-    <string name="setup_ssh_how">このコマンドをコピーし、10 分以内に Termux で 1 回実行してください。その後は、Termux で ssh buddy と入力すると Zero の Linux が開きます。</string>
+    <string name="setup_ssh_how">このコマンドをコピーし、10 分以内に Termux で 1 回実行してください。その後は、Termux で ssh zero と入力すると Zero の Linux が開きます。</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">古い Termux のチャットを削除</string>
@@ -1094,7 +1094,7 @@
     <string name="setup_app_permissions">アプリの権限</string>
     <string name="setup_app_permissions_info">アプリごとに選べます。「信頼」ではエージェントがポップアップなしで操作し、「厳格」では送信、支払い、削除などの前に Zero 自身が確認します。</string>
     <string name="setup_dev_mode">新しいチャットの Linux ツール</string>
-    <string name="setup_dev_mode_info">Linux ツールを使うと、エージェントがコマンドの実行、パッケージのインストール、~/.buddy/work 内のファイル編集を行えるため、アプリのビルドもできます。新しいチャットはこの設定で始まり、各チャットのタイトルの下で変更できます。</string>
+    <string name="setup_dev_mode_info">Linux ツールを使うと、エージェントがコマンドの実行、パッケージのインストール、~/.zero/work 内のファイル編集を行えるため、アプリのビルドもできます。新しいチャットはこの設定で始まり、各チャットのタイトルの下で変更できます。</string>
     <string name="setup_agents_tap">エージェントによる Zero の画面操作を許可</string>
     <string name="setup_agents_tap_info">エージェントで Zero をテストするための設定です（例：Termux の Claude Code とスマートフォン用ツール）。オンにすると、エージェントはチャット一覧、チャット、この設定画面を操作できます。エージェントに何を許すかを決める部分は、引き続きあなただけが操作できます。吹き出し、承認カード、Linux ツール、チャットのオプションとスケジュール、アプリの権限・キー・ルール・スキル・バックグラウンドモード・バックアップの各画面です。</string>
     <string name="setup_ask_new_apps">新しいアプリごとに確認する</string>
@@ -1631,7 +1631,7 @@
     <string name="github_sign_out_text">Zero の Linux の git と GitHub CLI は、あなたのアカウントにアクセスできなくなります。</string>
     <string name="backup_title">バックアップと引っ越し</string>
     <string name="backup_row">チャットと設定を 1 つのファイルに</string>
-    <string name="backup_intro">チャット、設定、ルール、画像、スキル、エージェントのプロジェクト、各会話についてエージェントが残している内容を、Downloads/Buddy の 1 つのファイルに保存します。この端末でも別の端末でも復元できます。</string>
+    <string name="backup_intro">チャット、設定、ルール、画像、スキル、エージェントのプロジェクト、各会話についてエージェントが残している内容を、Downloads/Zero の 1 つのファイルに保存します。この端末でも別の端末でも復元できます。</string>
     <string name="backup_left_out">ログイン情報と API キーは含まれません。復元後にもう一度ログインし、キーを追加してください。プロジェクトのビルドフォルダも含まれません。</string>
     <string name="backup_now">今すぐバックアップ</string>
     <string name="backup_restore">バックアップから復元</string>
@@ -1639,7 +1639,7 @@
     <string name="backup_restore_text">この端末のチャットと設定がバックアップの内容に置き換わります。完了すると Zero が再起動します。</string>
     <string name="backup_making">バックアップ中…（プロジェクトは時間がかかることがあります）</string>
     <string name="backup_restoring">復元中…</string>
-    <string name="backup_made">Downloads/Buddy/%1$s に保存しました。</string>
+    <string name="backup_made">Downloads/Zero/%1$s に保存しました。</string>
     <string name="backup_restored">復元しました。Zero を再起動します。</string>
     <string name="backup_restored_no_linux">チャットと設定を復元しました。Linux 部分（スキル、プロジェクト、エージェントの記録）には Zero の Linux が必要です。エージェントを設定してから、もう一度復元してください。Zero を再起動します。</string>
     <string name="backup_failed">うまくいきませんでした: %1$s</string>
@@ -2082,7 +2082,7 @@
     <string name="share_linux_text">%1$s: 添付できる 25 MB を超えています。代わりに Zero の Linux 内のこのチャットのフォルダーに直接送りますか？ エージェントには unzip などで使えるようパスが渡されます。</string>
     <string name="share_linux_send">Linux に送る</string>
     <string name="chat_linux_files_keep">チャット後も Linux に送ったファイルを残す</string>
-    <string name="chat_linux_files_keep_info">チャットを削除すると、一緒に消えずに ~/.buddy/work/incoming に移ります</string>
+    <string name="chat_linux_files_keep_info">チャットを削除すると、一緒に消えずに ~/.zero/work/incoming に移ります</string>
     <plurals name="linux_file_more">
         <item quantity="other">ほかに %1$d 件待機中</item>
     </plurals>
@@ -2506,7 +2506,7 @@
     <string name="files_delete_failed">一部を削除できませんでした。%1$s</string>
     <string name="files_saving">%1$s を Downloads に保存中… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="other">%1$d 件のファイルを Downloads/Buddy に保存しました。</item>
+        <item quantity="other">%1$d 件のファイルを Downloads/Zero に保存しました。</item>
     </plurals>
     <string name="files_save_failed">%1$s を保存できませんでした: %2$s</string>
     <string name="files_rename_failed">%1$s の名前を変更できませんでした: %2$s</string>
@@ -2732,9 +2732,9 @@
     <string name="storage_steps_info">「ステップを見る」に表示される内容（各チャットの直近 3 回の実行分）</string>
     <string name="storage_backups">バックアップ</string>
     <plurals name="storage_backups_count">
-        <item quantity="other">Downloads/Buddy に %1$d 件（上の合計には含まれません）</item>
+        <item quantity="other">Downloads/Zero に %1$d 件（上の合計には含まれません）</item>
     </plurals>
-    <string name="storage_backups_info">Downloads/Buddy 内、このスマホで作成</string>
+    <string name="storage_backups_info">Downloads/Zero 内、このスマホで作成</string>
     <string name="storage_backup_delete">このバックアップを削除しますか？</string>
     <string name="storage_projects_info">プロジェクトと各チャット専用のフォルダ</string>
     <string name="storage_agent_info">プログラム、設定、会話</string>

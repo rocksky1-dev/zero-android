@@ -250,6 +250,7 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
                 bubbleSection();
                 break;
             case "voice":
+                zeroLiveSettingsCard();
                 voiceSection();
                 readAloudSection();
                 break;
@@ -2610,5 +2611,22 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
 
     private void openUrl(String url) {
         Ui.openLink(this, url);
+    }
+
+    /** Lets the user change their saved Gemini Live API key, model (gemini-live-1), and male voice anytime. */
+    private void zeroLiveSettingsCard() {
+        LinearLayout card = card(this);
+        card.addView(sectionLabel(this, "Zero Live Mode (Gemini)"));
+        String key = Prefs.zeroLiveApiKey(this);
+        String model = Prefs.zeroLiveModel(this);
+        String voice = Prefs.zeroLiveVoice(this);
+        String st = key.isEmpty() ? "No API key saved yet" : "Saved • " + model + " • " + voice + " (Male)";
+        TextView info = text(this, st, 13, MUTED);
+        info.setPaddingRelative(0, dp(this, 4), 0, dp(this, 10));
+        card.addView(info);
+        Button btn = button(this, key.isEmpty() ? "Set up Zero Live Mode" : "Edit API Key & Voice", true);
+        btn.setOnClickListener(v -> startActivity(new android.content.Intent(this, ZeroLiveActivity.class).putExtra("open_setup", true)));
+        card.addView(btn, full());
+        body.addView(card, topGap(12));
     }
 }

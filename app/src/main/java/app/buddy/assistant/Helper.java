@@ -196,7 +196,8 @@ final class Helper {
     /** Copies the helper files from the APK into Linux once per app version. */
     static synchronized void sync(Context c) throws IOException {
         Mirrors.apply(c); // each time: the download server may have been changed, and the phone's DNS with the network
-        if (syncedFor == BuildInfo.VERSION_CODE && new File(Linux.root(c), "root/bin/buddy-run").exists()) return;
+        File brCheck = new File(Linux.root(c), "root/bin/buddy-run");
+        if (syncedFor == BuildInfo.VERSION_CODE && brCheck.isFile() && brCheck.length() > 1000 && brCheck.canExecute()) return;
         File root = Linux.root(c);
         boolean skill = Skills.makeRoom(c);
         for (String[] f : FILES) {

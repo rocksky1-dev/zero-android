@@ -1285,4 +1285,51 @@ final class Prefs {
     static void setWaiting(Context c, String json) {
         sp(c).edit().putString("waiting", json).apply();
     }
+
+    /** Gemini Live Mode saved Google AI Studio API key (change anytime in Settings). */
+    static String zeroLiveApiKey(Context c) {
+        return sp(c).getString("zero_live_api_key", "");
+    }
+
+    static void setZeroLiveApiKey(Context c, String key) {
+        sp(c).edit().putString("zero_live_api_key", key == null ? "" : key.trim()).apply();
+    }
+
+    /** Gemini Live model id (default: gemini-live-1). */
+    static String zeroLiveModel(Context c) {
+        String m = sp(c).getString("zero_live_model", "gemini-live-1");
+        return (m == null || m.trim().isEmpty()) ? "gemini-live-1" : m.trim();
+    }
+
+    static void setZeroLiveModel(Context c, String model) {
+        sp(c).edit().putString("zero_live_model", model == null ? "gemini-live-1" : model.trim()).apply();
+    }
+
+    /** Gemini Live prebuilt voice (default natural male: Charon). */
+    static String zeroLiveVoice(Context c) {
+        String v = sp(c).getString("zero_live_voice", "Charon");
+        return (v == null || v.trim().isEmpty()) ? "Charon" : v.trim();
+    }
+
+    static void setZeroLiveVoice(Context c, String voice) {
+        sp(c).edit().putString("zero_live_voice", voice == null ? "Charon" : voice.trim()).apply();
+    }
+
+    /** Auto/default screen share (1 FPS) in Gemini Live Mode. */
+    static boolean zeroLiveScreenShare(Context c) {
+        return sp(c).getBoolean("zero_live_screen_share", true);
+    }
+
+    static void setZeroLiveScreenShare(Context c, boolean on) {
+        sp(c).edit().putBoolean("zero_live_screen_share", on).apply();
+    }
+
+    /** Allow Gemini Live Mode to invoke Zero's phone actions (Accessibility). */
+    static boolean zeroLivePhoneActions(Context c) {
+        return sp(c).getBoolean("zero_live_phone_actions", true);
+    }
+
+    static void setZeroLivePhoneActions(Context c, boolean on) {
+        sp(c).edit().putBoolean("zero_live_phone_actions", on).apply();
+    }
 }

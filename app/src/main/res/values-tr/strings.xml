@@ -179,10 +179,10 @@
     <string name="update_later">Sonra</string>
     <string name="update_downloading">İndiriliyor…</string>
     <string name="update_needs_permission">Zero\'nin uygulama yüklemesine izin verin, ardından Güncelle düğmesine tekrar dokunun.</string>
-    <string name="update_error_no_apk">Bu sürümde henüz buddy.apk yok.</string>
+    <string name="update_error_no_apk">Bu sürümde henüz Zero.apk yok.</string>
     <string name="update_error_download">İndirme başarısız oldu (%1$s).</string>
     <string name="update_error_not_newer">İndirilen dosya daha yeni bir Zero sürümü değil, bu yüzden açılmadı.</string>
-    <string name="update_failed_manual">%1$s Uygulamayı %2$s adresinden (buddy.apk) de indirebilir veya otomatik güncellemeler için Obtainium\'u kullanabilirsiniz (bkz. %3$s).</string>
+    <string name="update_failed_manual">%1$s Uygulamayı %2$s adresinden (Zero.apk) de indirebilir veya otomatik güncellemeler için Obtainium\'u kullanabilirsiniz (bkz. %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">Sistem</string>
@@ -331,7 +331,7 @@
     <string name="chat_linux_tools">Linux araçları</string>
     <string name="chat_linux_tools_info">Zero\'nin Linux\'unda komutlar, dosyalar ve uygulama derleme</string>
     <string name="chat_linux_tools_title">Linux araçları açılsın mı?</string>
-    <string name="chat_linux_tools_what">Ajan bu durumda komut çalıştırabilir, paket yükleyebilir ve ~/.buddy/work içindeki dosyaları düzenleyebilir; böylece uygulama geliştirebilir.</string>
+    <string name="chat_linux_tools_what">Ajan bu durumda komut çalıştırabilir, paket yükleyebilir ve ~/.zero/work içindeki dosyaları düzenleyebilir; böylece uygulama geliştirebilir.</string>
     <string name="chat_linux_tools_when">Yalnızca bu sohbette, bir sonraki mesajınızdan itibaren.</string>
     <string name="chat_linux_tools_risk">Ekrandaki kötü amaçlı bir mesaj veya web sayfası, ajanı komut çalıştırmaya kandırmaya çalışabilir. Onay kartları gönderme, paylaşma, satın alma ve silme işlemlerini korumaya devam eder.</string>
     <string name="chat_linux_tools_turn_on">Aç</string>
@@ -874,7 +874,7 @@
     <string name="codex_pair_failed">Eşleme kodu alınamadı: %1$s</string>
     <string name="codex_keeps_stopping">Codex oturumu sürekli duruyor: %1$s</string>
     <string name="ssh_keeps_stopping">SSH sunucusu sürekli duruyor: %1$s</string>
-    <string name="ssh_key_added">Tamam. Zero\'nin Linux\'unu Termux\'tan açmak için ssh buddy yazın.</string>
+    <string name="ssh_key_added">Tamam. Zero\'nin Linux\'unu Termux\'tan açmak için ssh zero yazın.</string>
     <string name="ssh_code_expired">Bu komut zaten kullanıldı veya 10 dakikadan eski. Zero\'nin Ayarlar bölümünden yeniden kopyalayın.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1056,7 +1056,7 @@
     <string name="setup_ssh">Termux\'tan SSH</string>
     <string name="setup_ssh_info">Zero\'nin Linux\'unu Termux\'tan SSH ile kullanın. Yalnızca bu telefondaki uygulamalar, yalnızca bir anahtarla bağlanabilir.</string>
     <string name="setup_ssh_active">çalışıyor · port %1$d</string>
-    <string name="setup_ssh_how">Bu komutu kopyalayıp 10 dakika içinde Termux\'ta bir kez çalıştırın. Sonrasında Zero\'nin Linux\'unu açmak için Termux\'ta ssh buddy yazın.</string>
+    <string name="setup_ssh_how">Bu komutu kopyalayıp 10 dakika içinde Termux\'ta bir kez çalıştırın. Sonrasında Zero\'nin Linux\'unu açmak için Termux\'ta ssh zero yazın.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Eski Termux sohbetlerini kaldır</string>
@@ -1108,7 +1108,7 @@
     <string name="setup_app_permissions">Uygulama izinleri</string>
     <string name="setup_app_permissions_info">Uygulama bazında seçin: Güven modunda ajan orada açılır pencere olmadan çalışır; Katı modda ise Gönder, Öde, Sil… öncesinde Zero size kendisi sorar.</string>
     <string name="setup_dev_mode">Yeni sohbetlerde Linux araçları</string>
-    <string name="setup_dev_mode_info">Linux araçlarıyla ajan komut çalıştırabilir, paket yükleyebilir ve ~/.buddy/work içindeki dosyaları düzenleyebilir; böylece uygulama geliştirebilir. Yeni sohbetler bu ayarla başlar; her sohbet bunu kendi başlığının altından değiştirebilir.</string>
+    <string name="setup_dev_mode_info">Linux araçlarıyla ajan komut çalıştırabilir, paket yükleyebilir ve ~/.zero/work içindeki dosyaları düzenleyebilir; böylece uygulama geliştirebilir. Yeni sohbetler bu ayarla başlar; her sohbet bunu kendi başlığının altından değiştirebilir.</string>
     <string name="setup_agents_tap">Ajanların Zero ekranlarına dokunmasına izin ver</string>
     <string name="setup_agents_tap_info">Zero\'yi bir ajanla test etmek için (örneğin Termux\'ta telefon araçlarıyla Claude Code). Ajanlar o zaman sohbet listesini, bir sohbeti ve bu Ayarlar ekranını kullanabilir. Neye izinli olduklarını belirleyen her şey sizde kalır: balon, onay kartları, Linux araçları, sohbet seçenekleri ve zamanlamalar ile uygulama izinleri, anahtarlar, kurallar, beceriler, arka plan modu ve yedekleme ekranları.</string>
     <string name="setup_ask_new_apps">Her yeni uygulama için sor</string>
@@ -1646,7 +1646,7 @@
     <string name="github_sign_out_text">Zero\'nin Linux\'undaki git ve GitHub CLI hesabına erişimini kaybeder.</string>
     <string name="backup_title">Yedekle ve taşı</string>
     <string name="backup_row">Sohbetlerin ve ayarların tek dosyada</string>
-    <string name="backup_intro">Sohbetlerini, ayarlarını, kurallarını, resimlerini, becerilerini, ajanların projelerini ve her sohbetten sakladıklarını Downloads/Buddy içinde tek bir dosyaya kaydeder. Burada ya da başka bir telefonda geri yükle.</string>
+    <string name="backup_intro">Sohbetlerini, ayarlarını, kurallarını, resimlerini, becerilerini, ajanların projelerini ve her sohbetten sakladıklarını Downloads/Zero içinde tek bir dosyaya kaydeder. Burada ya da başka bir telefonda geri yükle.</string>
     <string name="backup_left_out">Girişler ve API anahtarları dahil değil: geri yükledikten sonra yeniden giriş yap ve anahtarlarını ekle. Projelerin derleme klasörleri dahil edilmez.</string>
     <string name="backup_now">Şimdi yedekle</string>
     <string name="backup_restore">Yedekten geri yükle</string>
@@ -1654,7 +1654,7 @@
     <string name="backup_restore_text">Bu telefondaki sohbetlerin ve ayarların yedektekilerle değiştirilir. Bittiğinde Zero yeniden başlar.</string>
     <string name="backup_making">Yedekleniyor… (projeler biraz sürebilir)</string>
     <string name="backup_restoring">Geri yükleniyor…</string>
-    <string name="backup_made">Downloads/Buddy/%1$s konumuna kaydedildi.</string>
+    <string name="backup_made">Downloads/Zero/%1$s konumuna kaydedildi.</string>
     <string name="backup_restored">Geri yüklendi. Zero şimdi yeniden başlıyor.</string>
     <string name="backup_restored_no_linux">Sohbetlerin ve ayarların geri yüklendi. Linux kısmı (beceriler, projeler, ajanların kayıtları) Zero\'nin Linux\'unu gerektirir: bir ajan kur, sonra yeniden geri yükle. Zero şimdi yeniden başlıyor.</string>
     <string name="backup_failed">Olmadı: %1$s</string>
@@ -2099,7 +2099,7 @@
     <string name="share_linux_text">%1$s: bir ekin olabileceği 25 MB’tan büyük. Bunun yerine doğrudan Zero’nin Linux’undaki bu sohbetin klasörüne gönderilsin mi? Ajan, unzip gibi araçlar için yolunu alır.</string>
     <string name="share_linux_send">Linux’a gönder</string>
     <string name="chat_linux_files_keep">Linux araçlarına gönderilen dosyaları sohbetten sonra sakla</string>
-    <string name="chat_linux_files_keep_info">Sohbet silinince onunla gitmek yerine ~/.buddy/work/incoming klasörüne taşınırlar</string>
+    <string name="chat_linux_files_keep_info">Sohbet silinince onunla gitmek yerine ~/.zero/work/incoming klasörüne taşınırlar</string>
     <plurals name="linux_file_more">
         <item quantity="one">%1$d tane daha bekliyor</item>
         <item quantity="other">%1$d tane daha bekliyor</item>
@@ -2530,8 +2530,8 @@
     <string name="files_delete_failed">Her şey silinemedi. %1$s</string>
     <string name="files_saving">%1$s, Downloads klasörüne kaydediliyor… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d dosya Downloads/Buddy konumuna kaydedildi.</item>
-        <item quantity="other">%1$d dosya Downloads/Buddy konumuna kaydedildi.</item>
+        <item quantity="one">%1$d dosya Downloads/Zero konumuna kaydedildi.</item>
+        <item quantity="other">%1$d dosya Downloads/Zero konumuna kaydedildi.</item>
     </plurals>
     <string name="files_save_failed">%1$s kaydedilemedi: %2$s</string>
     <string name="files_rename_failed">%1$s yeniden adlandırılamadı: %2$s</string>
@@ -2760,10 +2760,10 @@
     <string name="storage_steps_info">Adımları gör\'ün gösterdikleri, her sohbetin son 3 çalışması için</string>
     <string name="storage_backups">Yedekler</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">Downloads/Buddy içinde %1$d yedek, yukarıda sayılmadı</item>
-        <item quantity="other">Downloads/Buddy içinde %1$d yedek, yukarıda sayılmadı</item>
+        <item quantity="one">Downloads/Zero içinde %1$d yedek, yukarıda sayılmadı</item>
+        <item quantity="other">Downloads/Zero içinde %1$d yedek, yukarıda sayılmadı</item>
     </plurals>
-    <string name="storage_backups_info">Downloads/Buddy içinde, bu telefonda yapıldı</string>
+    <string name="storage_backups_info">Downloads/Zero içinde, bu telefonda yapıldı</string>
     <string name="storage_backup_delete">Bu yedek silinsin mi?</string>
     <string name="storage_projects_info">Projeler ve sohbetlerin kendi klasörleri</string>
     <string name="storage_agent_info">Program, ayarlar ve konuşmalar</string>

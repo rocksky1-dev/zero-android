@@ -186,10 +186,10 @@
     <string name="update_later">لاحقًا</string>
     <string name="update_downloading">جارٍ التنزيل…</string>
     <string name="update_needs_permission">اسمح لـ Zero بتثبيت التطبيقات، ثم انقر على «تحديث» مرة أخرى.</string>
-    <string name="update_error_no_apk">لا يتضمن هذا الإصدار ملف buddy.apk بعد.</string>
+    <string name="update_error_no_apk">لا يتضمن هذا الإصدار ملف Zero.apk بعد.</string>
     <string name="update_error_download">تعذّر التنزيل (%1$s).</string>
     <string name="update_error_not_newer">الملف الذي تم تنزيله ليس إصدارًا أحدث من Zero، لذا لم يُفتح.</string>
-    <string name="update_failed_manual">%1$s يمكنك أيضًا تنزيله من %2$s (الملف buddy.apk)، أو باستخدام Obtainium للحصول على تحديثات تلقائية (راجع %3$s).</string>
+    <string name="update_failed_manual">%1$s يمكنك أيضًا تنزيله من %2$s (الملف Zero.apk)، أو باستخدام Obtainium للحصول على تحديثات تلقائية (راجع %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">النظام</string>
@@ -337,7 +337,7 @@
     <string name="chat_linux_tools">أدوات Linux</string>
     <string name="chat_linux_tools_info">الأوامر والملفات وإنشاء التطبيقات في نظام Linux في Zero</string>
     <string name="chat_linux_tools_title">هل تريد تفعيل أدوات Linux؟</string>
-    <string name="chat_linux_tools_what">سيتمكن الوكيل حينها من تنفيذ الأوامر وتثبيت الحزم وتعديل الملفات في &#x200E;~/.buddy/work، وبالتالي إنشاء التطبيقات.</string>
+    <string name="chat_linux_tools_what">سيتمكن الوكيل حينها من تنفيذ الأوامر وتثبيت الحزم وتعديل الملفات في &#x200E;~/.zero/work، وبالتالي إنشاء التطبيقات.</string>
     <string name="chat_linux_tools_when">في هذه المحادثة فقط، بدءًا من رسالتك التالية.</string>
     <string name="chat_linux_tools_risk">قد تحاول رسالة أو صفحة ويب ضارة على الشاشة خداع الوكيل لتنفيذ أوامر. وتظل بطاقات الموافقة تحمي عمليات الإرسال والنشر والشراء والحذف.</string>
     <string name="chat_linux_tools_turn_on">تفعيل</string>
@@ -899,7 +899,7 @@
     <string name="codex_pair_failed">تعذّر الحصول على رمز إقران: %1$s</string>
     <string name="codex_keeps_stopping">تتوقف جلسة Codex باستمرار: %1$s</string>
     <string name="ssh_keeps_stopping">يتوقف خادم SSH باستمرار: %1$s</string>
-    <string name="ssh_key_added">تم. لفتح Linux الخاص بـ Zero من Termux، اكتب ssh buddy.</string>
+    <string name="ssh_key_added">تم. لفتح Linux الخاص بـ Zero من Termux، اكتب ssh zero.</string>
     <string name="ssh_code_expired">سبق استخدام هذا الأمر أو مرّ عليه أكثر من 10 دقائق. انسخه مرة أخرى من الإعدادات في Zero.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1080,7 +1080,7 @@
     <string name="setup_ssh">SSH من Termux</string>
     <string name="setup_ssh_info">استخدم Linux الخاص بـ Zero من Termux عبر SSH. لا يمكن الاتصال إلا من تطبيقات هذا الهاتف، وبمفتاح فقط.</string>
     <string name="setup_ssh_active">يعمل · المنفذ %1$d</string>
-    <string name="setup_ssh_how">انسخ هذا الأمر وشغّله مرة واحدة في Termux خلال 10 دقائق. بعد ذلك، اكتب ssh buddy في Termux لفتح Linux الخاص بـ Zero.</string>
+    <string name="setup_ssh_how">انسخ هذا الأمر وشغّله مرة واحدة في Termux خلال 10 دقائق. بعد ذلك، اكتب ssh zero في Termux لفتح Linux الخاص بـ Zero.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">إزالة محادثات Termux القديمة</string>
@@ -1140,7 +1140,7 @@
     <string name="setup_app_permissions">أذونات التطبيقات</string>
     <string name="setup_app_permissions_info">اختر لكل تطبيق: «موثوق» يتيح للوكيل العمل فيه دون نوافذ منبثقة، و«صارم» يعني أن Zero نفسه يسألك قبل «إرسال» و«دفع» و«حذف»…</string>
     <string name="setup_dev_mode">أدوات Linux في المحادثات الجديدة</string>
-    <string name="setup_dev_mode_info">تتيح أدوات Linux للوكيل تنفيذ الأوامر وتثبيت الحزم وتعديل الملفات في &#x200E;~/.buddy/work، ليتمكن من إنشاء التطبيقات. تبدأ المحادثات الجديدة بهذا الإعداد، ويمكن تغييره لكل محادثة أسفل عنوانها.</string>
+    <string name="setup_dev_mode_info">تتيح أدوات Linux للوكيل تنفيذ الأوامر وتثبيت الحزم وتعديل الملفات في &#x200E;~/.zero/work، ليتمكن من إنشاء التطبيقات. تبدأ المحادثات الجديدة بهذا الإعداد، ويمكن تغييره لكل محادثة أسفل عنوانها.</string>
     <string name="setup_agents_tap">السماح للوكلاء بالنقر على شاشات Zero</string>
     <string name="setup_agents_tap_info">لاختبار Zero مع وكيل (مثل Claude Code في Termux مع أدوات الهاتف). عندها يستطيع الوكلاء استخدام قائمة المحادثات ومحادثة وشاشة الإعدادات هذه. وكل ما يحدد ما يُسمح لهم به يبقى لك: الفقاعة وبطاقات الموافقة وأدوات Linux وخيارات المحادثة والجداول، وشاشات أذونات التطبيقات والمفاتيح والقواعد والمهارات ووضع الخلفية والنسخ الاحتياطي.</string>
     <string name="setup_ask_new_apps">السؤال عن كل تطبيق جديد</string>
@@ -1687,7 +1687,7 @@
     <string name="github_sign_out_text">يفقد git وGitHub CLI في نظام Linux في Zero الوصول إلى حسابك.</string>
     <string name="backup_title">النسخ الاحتياطي والنقل</string>
     <string name="backup_row">محادثاتك وإعداداتك في ملف واحد</string>
-    <string name="backup_intro">يحفظ محادثاتك وإعداداتك وقواعدك وصورك ومهاراتك ومشاريع الوكلاء وما يحتفظون به من كل محادثة في ملف واحد داخل Downloads/Buddy. استعده هنا أو على هاتف آخر.</string>
+    <string name="backup_intro">يحفظ محادثاتك وإعداداتك وقواعدك وصورك ومهاراتك ومشاريع الوكلاء وما يحتفظون به من كل محادثة في ملف واحد داخل Downloads/Zero. استعده هنا أو على هاتف آخر.</string>
     <string name="backup_left_out">لا يتضمن تسجيلات الدخول ولا مفاتيح API: بعد الاستعادة سجّل الدخول من جديد وأضف مفاتيحك. ولا تُحفظ مجلدات البناء في المشاريع.</string>
     <string name="backup_now">انسخ احتياطيًا الآن</string>
     <string name="backup_restore">الاستعادة من نسخة احتياطية</string>
@@ -1695,7 +1695,7 @@
     <string name="backup_restore_text">تُستبدل محادثاتك وإعداداتك على هذا الهاتف بما في النسخة الاحتياطية. يُعاد تشغيل Zero عند الانتهاء.</string>
     <string name="backup_making">جارٍ النسخ الاحتياطي… (قد تستغرق المشاريع بعض الوقت)</string>
     <string name="backup_restoring">جارٍ الاستعادة…</string>
-    <string name="backup_made">تم الحفظ في Downloads/Buddy/%1$s.</string>
+    <string name="backup_made">تم الحفظ في Downloads/Zero/%1$s.</string>
     <string name="backup_restored">تمت الاستعادة. يُعاد تشغيل Zero الآن.</string>
     <string name="backup_restored_no_linux">تمت استعادة محادثاتك وإعداداتك. أما جزء Linux (المهارات والمشاريع وسجلات الوكلاء) فيحتاج إلى نظام Linux في Zero: أعدّ وكيلًا ثم استعد النسخة مرة أخرى. يُعاد تشغيل Zero الآن.</string>
     <string name="backup_failed">لم ينجح ذلك: %1$s</string>
@@ -2148,7 +2148,7 @@
     <string name="share_linux_text">%1$s: أكبر من 25 ميغابايت المسموح بها للمرفق. هل ترسله بدلاً من ذلك مباشرة إلى مجلد هذه المحادثة في Linux الخاص بـ Zero؟ يحصل الوكيل على مساره، لأدوات مثل unzip.</string>
     <string name="share_linux_send">إرسال إلى Linux</string>
     <string name="chat_linux_files_keep">الاحتفاظ بالملفات المرسلة إلى Linux بعد المحادثة</string>
-    <string name="chat_linux_files_keep_info">عند حذف المحادثة تنتقل إلى ~/.buddy/work/incoming بدلاً من أن تُحذف معها</string>
+    <string name="chat_linux_files_keep_info">عند حذف المحادثة تنتقل إلى ~/.zero/work/incoming بدلاً من أن تُحذف معها</string>
     <plurals name="linux_file_more">
         <item quantity="zero">%1$d في الانتظار</item>
         <item quantity="one">واحد آخر في الانتظار</item>
@@ -2607,12 +2607,12 @@
     <string name="files_delete_failed">تعذّر حذف كل شيء. %1$s</string>
     <string name="files_saving">جارٍ حفظ %1$s في Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="zero">تم حفظ %1$d ملف في Downloads/Buddy.</item>
-        <item quantity="one">تم حفظ ملف واحد في Downloads/Buddy.</item>
-        <item quantity="two">تم حفظ ملفين في Downloads/Buddy.</item>
-        <item quantity="few">تم حفظ %1$d ملفات في Downloads/Buddy.</item>
-        <item quantity="many">تم حفظ %1$d ملفًا في Downloads/Buddy.</item>
-        <item quantity="other">تم حفظ %1$d ملف في Downloads/Buddy.</item>
+        <item quantity="zero">تم حفظ %1$d ملف في Downloads/Zero.</item>
+        <item quantity="one">تم حفظ ملف واحد في Downloads/Zero.</item>
+        <item quantity="two">تم حفظ ملفين في Downloads/Zero.</item>
+        <item quantity="few">تم حفظ %1$d ملفات في Downloads/Zero.</item>
+        <item quantity="many">تم حفظ %1$d ملفًا في Downloads/Zero.</item>
+        <item quantity="other">تم حفظ %1$d ملف في Downloads/Zero.</item>
     </plurals>
     <string name="files_save_failed">تعذّر حفظ %1$s: %2$s</string>
     <string name="files_rename_failed">تعذّرت إعادة تسمية %1$s: %2$s</string>
@@ -2853,14 +2853,14 @@
     <string name="storage_steps_info">ما يعرضه «عرض الخطوات»، لآخر 3 تشغيلات لكل محادثة</string>
     <string name="storage_backups">النسخ الاحتياطية</string>
     <plurals name="storage_backups_count">
-        <item quantity="zero">%1$d نسخة في Downloads/Buddy، غير محسوبة أعلاه</item>
-        <item quantity="one">نسخة واحدة في Downloads/Buddy، غير محسوبة أعلاه</item>
-        <item quantity="two">نسختان في Downloads/Buddy، غير محسوبتين أعلاه</item>
-        <item quantity="few">%1$d نسخ في Downloads/Buddy، غير محسوبة أعلاه</item>
-        <item quantity="many">%1$d نسخة في Downloads/Buddy، غير محسوبة أعلاه</item>
-        <item quantity="other">%1$d نسخة في Downloads/Buddy، غير محسوبة أعلاه</item>
+        <item quantity="zero">%1$d نسخة في Downloads/Zero، غير محسوبة أعلاه</item>
+        <item quantity="one">نسخة واحدة في Downloads/Zero، غير محسوبة أعلاه</item>
+        <item quantity="two">نسختان في Downloads/Zero، غير محسوبتين أعلاه</item>
+        <item quantity="few">%1$d نسخ في Downloads/Zero، غير محسوبة أعلاه</item>
+        <item quantity="many">%1$d نسخة في Downloads/Zero، غير محسوبة أعلاه</item>
+        <item quantity="other">%1$d نسخة في Downloads/Zero، غير محسوبة أعلاه</item>
     </plurals>
-    <string name="storage_backups_info">في Downloads/Buddy، أُنشئت على هذا الهاتف</string>
+    <string name="storage_backups_info">في Downloads/Zero، أُنشئت على هذا الهاتف</string>
     <string name="storage_backup_delete">هل تريد حذف هذه النسخة؟</string>
     <string name="storage_projects_info">المشاريع والمجلدات الخاصة بالمحادثات</string>
     <string name="storage_agent_info">البرنامج والإعدادات والمحادثات</string>

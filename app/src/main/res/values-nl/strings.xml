@@ -176,10 +176,10 @@
     <string name="update_later">Later</string>
     <string name="update_downloading">Downloaden…</string>
     <string name="update_needs_permission">Sta Zero toe om apps te installeren en tik daarna opnieuw op Updaten.</string>
-    <string name="update_error_no_apk">Deze release heeft nog geen buddy.apk.</string>
+    <string name="update_error_no_apk">Deze release heeft nog geen Zero.apk.</string>
     <string name="update_error_download">Het downloaden is mislukt (%1$s).</string>
     <string name="update_error_not_newer">Het gedownloade bestand is geen nieuwere versie van Zero en is daarom niet geopend.</string>
-    <string name="update_failed_manual">%1$s Je kunt de update ook downloaden via %2$s (buddy.apk), of Obtainium gebruiken voor automatische updates (zie %3$s).</string>
+    <string name="update_failed_manual">%1$s Je kunt de update ook downloaden via %2$s (Zero.apk), of Obtainium gebruiken voor automatische updates (zie %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">Systeem</string>
@@ -328,7 +328,7 @@
     <string name="chat_linux_tools">Linux-tools</string>
     <string name="chat_linux_tools_info">Opdrachten, bestanden en apps bouwen in Zero\'s Linux</string>
     <string name="chat_linux_tools_title">Linux-tools aanzetten?</string>
-    <string name="chat_linux_tools_what">De agent kan dan opdrachten uitvoeren, pakketten installeren en bestanden bewerken in ~/.buddy/work, zodat hij apps kan bouwen.</string>
+    <string name="chat_linux_tools_what">De agent kan dan opdrachten uitvoeren, pakketten installeren en bestanden bewerken in ~/.zero/work, zodat hij apps kan bouwen.</string>
     <string name="chat_linux_tools_when">Alleen in deze chat, vanaf je volgende bericht.</string>
     <string name="chat_linux_tools_risk">Een kwaadwillend bericht of een kwaadwillende webpagina op het scherm kan proberen hem te misleiden zodat hij opdrachten uitvoert. Goedkeuringskaarten bewaken nog steeds verzenden, plaatsen, kopen en verwijderen.</string>
     <string name="chat_linux_tools_turn_on">Aanzetten</string>
@@ -871,7 +871,7 @@
     <string name="codex_pair_failed">Kan geen koppelcode ophalen: %1$s</string>
     <string name="codex_keeps_stopping">De Codex-sessie stopt steeds: %1$s</string>
     <string name="ssh_keeps_stopping">De SSH-server stopt steeds: %1$s</string>
-    <string name="ssh_key_added">Klaar. Typ ssh buddy om Zero\'s Linux vanuit Termux te openen.</string>
+    <string name="ssh_key_added">Klaar. Typ ssh zero om Zero\'s Linux vanuit Termux te openen.</string>
     <string name="ssh_code_expired">Deze opdracht is al gebruikt of is ouder dan 10 minuten. Kopieer hem opnieuw in de Instellingen van Zero.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1053,7 +1053,7 @@
     <string name="setup_ssh">SSH vanuit Termux</string>
     <string name="setup_ssh_info">Gebruik Zero\'s Linux vanuit Termux, via SSH. Alleen apps op deze telefoon kunnen verbinden, en alleen met een sleutel.</string>
     <string name="setup_ssh_active">actief · poort %1$d</string>
-    <string name="setup_ssh_how">Kopieer deze opdracht en voer hem binnen 10 minuten één keer uit in Termux. Typ daarna ssh buddy in Termux om Zero\'s Linux te openen.</string>
+    <string name="setup_ssh_how">Kopieer deze opdracht en voer hem binnen 10 minuten één keer uit in Termux. Typ daarna ssh zero in Termux om Zero\'s Linux te openen.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Oude Termux-chats verwijderen</string>
@@ -1105,7 +1105,7 @@
     <string name="setup_app_permissions">App-rechten</string>
     <string name="setup_app_permissions_info">Kies per app: met Vrij werkt de agent daar zonder pop-ups; met Streng vraagt Zero het je zelf vóór Verzenden, Betalen, Verwijderen…</string>
     <string name="setup_dev_mode">Linux-tools in nieuwe chats</string>
-    <string name="setup_dev_mode_info">Met Linux-tools mag de agent opdrachten uitvoeren, pakketten installeren en bestanden bewerken in ~/.buddy/work, zodat hij apps kan bouwen. Nieuwe chats beginnen met deze instelling; elke chat kan die onder zijn titel wijzigen.</string>
+    <string name="setup_dev_mode_info">Met Linux-tools mag de agent opdrachten uitvoeren, pakketten installeren en bestanden bewerken in ~/.zero/work, zodat hij apps kan bouwen. Nieuwe chats beginnen met deze instelling; elke chat kan die onder zijn titel wijzigen.</string>
     <string name="setup_agents_tap">Agents laten tikken op Zero\'s schermen</string>
     <string name="setup_agents_tap_info">Om Zero met een agent te testen (bijvoorbeeld Claude Code in Termux met de telefoontools). Agents kunnen dan de chatlijst, een chat en dit instellingenscherm gebruiken. Alles wat bepaalt wat ze mogen, blijft van jou: de bubbel, goedkeuringskaarten, Linux-tools, chatopties en planningen, en de schermen voor app-machtigingen, sleutels, regels, skills, achtergrondmodus en back-up.</string>
     <string name="setup_ask_new_apps">Vragen bij elke nieuwe app</string>
@@ -1644,7 +1644,7 @@
     <string name="github_sign_out_text">git en de GitHub CLI in Zero\'s Linux verliezen toegang tot je account.</string>
     <string name="backup_title">Back-up en overzetten</string>
     <string name="backup_row">Je chats en instellingen in één bestand</string>
-    <string name="backup_intro">Slaat je chats, instellingen, regels, afbeeldingen, skills, de projecten van de agents en wat ze van elk gesprek bewaren op in één bestand in Downloads/Buddy. Zet het hier of op een andere telefoon terug.</string>
+    <string name="backup_intro">Slaat je chats, instellingen, regels, afbeeldingen, skills, de projecten van de agents en wat ze van elk gesprek bewaren op in één bestand in Downloads/Zero. Zet het hier of op een andere telefoon terug.</string>
     <string name="backup_left_out">Aanmeldingen en API-sleutels zitten er niet in: log na het terugzetten opnieuw in en voeg je sleutels weer toe. Projecten laten hun buildmappen weg.</string>
     <string name="backup_now">Nu back-up maken</string>
     <string name="backup_restore">Terugzetten vanaf een back-up</string>
@@ -1652,7 +1652,7 @@
     <string name="backup_restore_text">Je chats en instellingen op deze telefoon worden vervangen door die uit de back-up. Zero herstart als het klaar is.</string>
     <string name="backup_making">Back-up maken… (projecten kunnen even duren)</string>
     <string name="backup_restoring">Terugzetten…</string>
-    <string name="backup_made">Opgeslagen in Downloads/Buddy/%1$s.</string>
+    <string name="backup_made">Opgeslagen in Downloads/Zero/%1$s.</string>
     <string name="backup_restored">Teruggezet. Zero herstart nu.</string>
     <string name="backup_restored_no_linux">Je chats en instellingen zijn teruggezet. Het Linux-deel (skills, projecten, wat de agents bijhouden) heeft Zero\'s Linux nodig: stel een agent in en zet daarna opnieuw terug. Zero herstart nu.</string>
     <string name="backup_failed">Dat lukte niet: %1$s</string>
@@ -2097,7 +2097,7 @@
     <string name="share_linux_text">%1$s: meer dan de 25 MB die een bijlage mag zijn. In plaats daarvan rechtstreeks naar de map van deze chat in Zero’s Linux sturen? De agent krijgt het pad, voor tools zoals unzip.</string>
     <string name="share_linux_send">Naar Linux sturen</string>
     <string name="chat_linux_files_keep">Bestanden naar Linux-tools bewaren na de chat</string>
-    <string name="chat_linux_files_keep_info">Als de chat wordt verwijderd, gaan ze naar ~/.buddy/work/incoming in plaats van mee te verdwijnen</string>
+    <string name="chat_linux_files_keep_info">Als de chat wordt verwijderd, gaan ze naar ~/.zero/work/incoming in plaats van mee te verdwijnen</string>
     <plurals name="linux_file_more">
         <item quantity="one">nog %1$d wacht</item>
         <item quantity="other">nog %1$d wachten</item>
@@ -2528,8 +2528,8 @@
     <string name="files_delete_failed">Niet alles kon worden verwijderd. %1$s</string>
     <string name="files_saving">%1$s opslaan in Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d bestand opgeslagen in Downloads/Buddy.</item>
-        <item quantity="other">%1$d bestanden opgeslagen in Downloads/Buddy.</item>
+        <item quantity="one">%1$d bestand opgeslagen in Downloads/Zero.</item>
+        <item quantity="other">%1$d bestanden opgeslagen in Downloads/Zero.</item>
     </plurals>
     <string name="files_save_failed">Kon %1$s niet opslaan: %2$s</string>
     <string name="files_rename_failed">Kon de naam van %1$s niet wijzigen: %2$s</string>
@@ -2758,10 +2758,10 @@
     <string name="storage_steps_info">Wat Stappen bekijken laat zien, voor de laatste 3 runs van elke chat</string>
     <string name="storage_backups">Back-ups</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">%1$d back-up in Downloads/Buddy, hierboven niet meegeteld</item>
-        <item quantity="other">%1$d back-ups in Downloads/Buddy, hierboven niet meegeteld</item>
+        <item quantity="one">%1$d back-up in Downloads/Zero, hierboven niet meegeteld</item>
+        <item quantity="other">%1$d back-ups in Downloads/Zero, hierboven niet meegeteld</item>
     </plurals>
-    <string name="storage_backups_info">In Downloads/Buddy, gemaakt op deze telefoon</string>
+    <string name="storage_backups_info">In Downloads/Zero, gemaakt op deze telefoon</string>
     <string name="storage_backup_delete">Deze back-up verwijderen?</string>
     <string name="storage_projects_info">Projecten en de eigen mappen van chats</string>
     <string name="storage_agent_info">Programma, instellingen en gesprekken</string>

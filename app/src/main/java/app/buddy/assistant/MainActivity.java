@@ -669,47 +669,77 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             });
             c.addView(r, full());
         }
-        String def = Prefs.backend(this);
-        for (Account acc : Account.ALL) {
-            String[] a = {acc.agent, acc.name(), acc.tagline()};
-            // agents that aren't set up are greyed out; tapping one opens its setup instead of a chat
-            boolean ready = SetupState.signedIn(this, acc.agent);
-            if (!ready) a[2] = getString(SetupState.installed(this, acc.agent) ? R.string.main_new_chat_not_signed_in
-                    : R.string.main_new_chat_not_installed);
+        // Clean 3-option Zero agent picker: OpenCode, LM Studio (offline), Own API Model
+        // 1. OpenCode (with OpenCode logo icon)
+        {
+            boolean ready = SetupState.signedIn(this, "opencode");
             LinearLayout r = row(this);
             r.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
             r.setBackgroundResource(ripple(this, false));
-            if (!ready) r.setAlpha(0.45f);
-            r.addView(agentTile(this, a[0]));
+            ZeroMotion.pressBounce(r);
+            r.addView(agentTile(this, "opencode"));
             LinearLayout t = column(this);
             t.setPaddingRelative(dp(this, 14), 0, 0, 0);
             LinearLayout tr = row(this);
-            tr.addView(title(this, a[1], 15));
-            if (a[0].equals(def)) {
-                TextView tag = monoText(this, getString(R.string.main_new_chat_default), 11, ACCENT_TEXT);
-                tag.setPaddingRelative(dp(this, 6), dp(this, 1), dp(this, 6), dp(this, 1));
-                tag.setBackground(rounded(this, ACCENT_SOFT, 6));
-                LinearLayout.LayoutParams tp = wrap();
-                tp.setMarginStart(dp(this, 8));
-                tr.addView(tag, tp);
-            }
-            if (acc.freeTier()) {
-                LinearLayout.LayoutParams tp = wrap();
-                tp.setMarginStart(dp(this, 8));
-                tr.addView(freeTag(this), tp);
-            }
+            tr.addView(title(this, "OpenCode", 15));
+            TextView tag = monoText(this, "AGENTIC", 10, ACCENT_TEXT);
+            tag.setPaddingRelative(dp(this, 6), dp(this, 1), dp(this, 6), dp(this, 1));
+            tag.setBackground(rounded(this, ACCENT_SOFT, 6));
+            LinearLayout.LayoutParams tp = wrap();
+            tp.setMarginStart(dp(this, 8));
+            tr.addView(tag, tp);
             t.addView(tr);
-            t.addView(text(this, a[2], 13, MUTED));
+            t.addView(text(this, ready ? "Full agentic coding, terminal & phone control"
+                    : "Tap to set up OpenCode engine", 13, MUTED));
             r.addView(t, weight1());
             r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
             r.setOnClickListener(v -> {
                 d[0].dismiss();
                 if (ready) {
-                    Sessions.Session made = hub.create(a[0], true, dev[0]);
+                    Sessions.Session made = hub.create("opencode", true, dev[0]);
                     if (where[0] != null) hub.setFolder(made, where[0]);
                     open(made);
+                } else {
+                    startActivity(new Intent(this, SignInActivity.class).putExtra("agent", "opencode"));
                 }
-                else startActivity(new Intent(this, SignInActivity.class).putExtra("agent", a[0]));
+            });
+            c.addView(r, full());
+        }
+        // 2. LM Studio (offline / local models — full agentic via OpenCode engine)
+        {
+            LinearLayout r = row(this);
+            r.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
+            r.setBackgroundResource(ripple(this, false));
+            ZeroMotion.pressBounce(r);
+            r.addView(iconTile(this, R.drawable.ms_memory));
+            LinearLayout t = column(this);
+            t.setPaddingRelative(dp(this, 14), 0, 0, 0);
+            t.addView(title(this, "LM Studio", 15));
+            t.addView(text(this, "Offline & local models with full terminal + phone tools", 13, MUTED));
+            r.addView(t, weight1());
+            r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
+            r.setOnClickListener(v -> {
+                d[0].dismiss();
+                startActivity(new Intent(this, OnPhoneActivity.class));
+            });
+            c.addView(r, full());
+        }
+        // 3. Own API Model (OpenRouter, NVIDIA NIM, Gemini, OpenAI GPT, Anthropic — full agentic!)
+        {
+            LinearLayout r = row(this);
+            r.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
+            r.setBackgroundResource(ripple(this, false));
+            ZeroMotion.pressBounce(r);
+            r.addView(iconTile(this, R.drawable.ms_key));
+            LinearLayout t = column(this);
+            t.setPaddingRelative(dp(this, 14), 0, 0, 0);
+            t.addView(title(this, "Own API Model", 15));
+            t.addView(text(this, "OpenRouter, NVIDIA NIM, Gemini, GPT, Anthropic (full agentic)", 13, MUTED));
+            r.addView(t, weight1());
+            r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
+            r.setOnClickListener(v -> {
+                d[0].dismiss();
+                startActivity(new Intent(this, ConnectionActivity.class));
             });
             c.addView(r, full());
         }

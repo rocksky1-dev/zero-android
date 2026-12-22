@@ -27,6 +27,65 @@ final class ZeroAnim {
     private ZeroAnim() {
     }
 
+    /**
+     * Deterministically choose the animation state from the session's ACTUAL current/running Work step,
+     * falling back to status text only when no structured Work step is active.
+     */
+    static String forSession(Sessions.Session ses, Sessions.Session busyMember) {
+        if (ses == null) return IDLE;
+        Sessions.Session target = busyMember != null ? busyMember : ses;
+        boolean running = target.running || (busyMember != null);
+        if (!running) return IDLE;
+
+        // Check team / sub-agent coordination first
+        if (busyMember != null) return AGENTIC;
+
+        // Find the latest running Work step (or most recent Work step in the current turn)
+        Work active = null;
+        if (target.messages != null) {
+            for (int i = target.messages.size() - 1; i >= 0; i--) {
+                Sessions.Msg m = target.messages.get(i);
+                if (m == null) continue;
+                if (m.kind == Bubble.Kind.USER) break; // stop at start of this turn
+                if (m.work != null) {
+                    if (m.work.running) {
+                        active = m.work;
+                        break;
+                    }
+                    if (active == null) active = m.work;
+                }
+            }
+        }
+        if (active != null) {
+            String tool = active.title() == null ? "" : active.title().toLowerCase(Locale.ROOT);
+            switch (active.kind) {
+                case Work.SEARCH:
+                case Work.WEB:
+                    return SEARCHING;
+                case Work.READ:
+                    return LOOKING;
+                case Work.EDIT:
+                case Work.RUN:
+                    return WORKING;
+                case Work.PHONE:
+                    if (tool.contains("look") || tool.contains("read") || tool.contains("screen")
+                            || tool.contains("shot") || tool.contains("check") || tool.contains("view")) {
+                        return LOOKING;
+                    }
+                    return WORKING;
+                default:
+                    if (tool.contains("team") || tool.contains("plan") || tool.contains("agent")
+                            || tool.contains("schedule") || tool.contains("task")) {
+                        return AGENTIC;
+                    }
+                    break;
+            }
+        }
+        String st = target.status == null ? "" : target.status;
+        if (target.auto && st.isEmpty()) return AGENTIC;
+        return forStatus(st, true);
+    }
+
     /** Pick the best animation clip name for the agent's current live status text. */
     static String forStatus(String status, boolean running) {
         if (!running) return IDLE;
@@ -120,6 +179,8 @@ final class ZeroAnim {
         private final ImageView bot;
         private final TextView label;
         private final TextView stateTag;
+        private long lastSwitchMs = 0L;
+        private String currentState = "";
 
         ActivityBar(Context c) {
             view = Ui.row(c);
@@ -142,17 +203,41 @@ final class ZeroAnim {
             view.setVisibility(View.GONE);
         }
 
-        void update(boolean running, String status) {
+        void updateForSession(Sessions.Session ses, Sessions.Session busyMember) {
+            boolean running = (ses != null && ses.running) || busyMember != null;
             if (!running) {
+                currentState = "";
                 view.setVisibility(View.GONE);
                 stop(bot);
                 return;
             }
-            String state = forStatus(status, true);
-            apply(bot, state);
-            String title = displayLabel(state);
-            label.setText("Zero · " + title);
-            String detail = status == null || status.trim().isEmpty() ? defaultDetail(state) : status.trim();
+            String desired = forSession(ses, busyMember);
+            String st = busyMember != null && busyMember.status != null && !busyMember.status.isEmpty()
+                    ? busyMember.status
+                    : (ses != null && ses.status != null ? ses.status : "");
+            applyState(desired, st);
+        }
+
+        void update(boolean running, String status) {
+            if (!running) {
+                currentState = "";
+                view.setVisibility(View.GONE);
+                stop(bot);
+                return;
+            }
+            applyState(forStatus(status, true), status);
+        }
+
+        private void applyState(String desired, String status) {
+            long now = android.os.SystemClock.uptimeMillis();
+            // 650ms minimum dwell so rapid tool bursts never flicker randomly
+            if (currentState.isEmpty() || desired.equals(currentState) || (now - lastSwitchMs) >= 650L) {
+                currentState = desired;
+                lastSwitchMs = now;
+                apply(bot, desired);
+                label.setText("Zero · " + displayLabel(desired));
+            }
+            String detail = status == null || status.trim().isEmpty() ? defaultDetail(currentState) : status.trim();
             stateTag.setText(detail);
             ZeroMotion.revealBar(view);
         }

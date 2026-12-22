@@ -240,12 +240,12 @@
     <!-- "Update" = the button (update_action). -->
     <string name="update_needs_permission">Permite que Zero instale apps y vuelve a tocar Actualizar.</string>
     <!-- Why an update failed (%1$s of update_failed_manual). buddy.apk is a file name. -->
-    <string name="update_error_no_apk">Esta versión todavía no incluye buddy.apk.</string>
+    <string name="update_error_no_apk">Esta versión todavía no incluye Zero.apk.</string>
     <!-- %1$s = the system's technical error message (usually English). -->
     <string name="update_error_download">La descarga falló (%1$s).</string>
     <string name="update_error_not_newer">El archivo descargado no es una versión más reciente de Zero, así que no se abrió.</string>
     <!-- Message after a failed update. %1$s = what went wrong (an update_error_ sentence); %2$s = the web address of the latest release; %3$s = the web address of the update instructions. Obtainium is an app name. -->
-    <string name="update_failed_manual">%1$s También puedes descargarlo en %2$s (buddy.apk) o usar Obtainium para recibir actualizaciones automáticas (consulta %3$s).</string>
+    <string name="update_failed_manual">%1$s También puedes descargarlo en %2$s (Zero.apk) o usar Obtainium para recibir actualizaciones automáticas (consulta %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <!-- Light/dark mode, segmented control: keep short. System = follow the phone's setting. -->
@@ -450,7 +450,7 @@
     <!-- Title of the sheet that opens when the user turns Linux tools on in a chat. -->
     <string name="chat_linux_tools_title">¿Activar las herramientas de Linux?</string>
     <!-- ~/.buddy/work is a folder: keep it as is. -->
-    <string name="chat_linux_tools_what">El agente podrá ejecutar comandos, instalar paquetes y editar archivos en ~/.buddy/work, para crear apps.</string>
+    <string name="chat_linux_tools_what">El agente podrá ejecutar comandos, instalar paquetes y editar archivos en ~/.zero/work, para crear apps.</string>
     <!-- When the change applies: a task already running goes on as it was. -->
     <string name="chat_linux_tools_when">Solo en este chat, a partir de tu próximo mensaje.</string>
     <!-- "it" = the agent. -->
@@ -1142,7 +1142,7 @@
     <string name="codex_pair_failed">No se pudo obtener un código de vinculación: %1$s</string>
     <string name="codex_keeps_stopping">La sesión de Codex se detiene una y otra vez: %1$s</string>
     <string name="ssh_keeps_stopping">El servidor SSH se detiene una y otra vez: %1$s</string>
-    <string name="ssh_key_added">Listo. Para abrir el Linux de Zero desde Termux, escribe ssh buddy.</string>
+    <string name="ssh_key_added">Listo. Para abrir el Linux de Zero desde Termux, escribe ssh zero.</string>
     <string name="ssh_code_expired">Este comando ya se usó o tiene más de 10 minutos. Cópialo de nuevo en Ajustes de Zero.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1362,7 +1362,7 @@
     <string name="setup_ssh">SSH desde Termux</string>
     <string name="setup_ssh_info">Usa el Linux de Zero desde Termux, por SSH. Solo pueden conectarse las apps de este teléfono, y solo con una clave.</string>
     <string name="setup_ssh_active">en marcha · puerto %1$d</string>
-    <string name="setup_ssh_how">Copia este comando y ejecútalo una vez en Termux, en menos de 10 minutos. Después, escribe ssh buddy en Termux para abrir el Linux de Zero.</string>
+    <string name="setup_ssh_how">Copia este comando y ejecútalo una vez en Termux, en menos de 10 minutos. Después, escribe ssh zero en Termux para abrir el Linux de Zero.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Quitar los chats antiguos de Termux</string>
@@ -1420,7 +1420,7 @@
     <string name="setup_app_permissions_info">Elige para cada app: Libre deja que el agente trabaje en ella sin preguntarte; Estricto hace que el propio Zero te pregunte antes de Enviar, Pagar, Eliminar…</string>
     <!-- Settings switch: whether new chats start with Linux tools (chat_linux_tools); each chat can change it. -->
     <string name="setup_dev_mode">Herramientas de Linux en chats nuevos</string>
-    <string name="setup_dev_mode_info">Con las herramientas de Linux, el agente puede ejecutar comandos, instalar paquetes y editar archivos en ~/.buddy/work, para crear apps. Los chats nuevos empiezan con este ajuste; cada chat puede cambiarlo bajo su título.</string>
+    <string name="setup_dev_mode_info">Con las herramientas de Linux, el agente puede ejecutar comandos, instalar paquetes y editar archivos en ~/.zero/work, para crear apps. Los chats nuevos empiezan con este ajuste; cada chat puede cambiarlo bajo su título.</string>
     <string name="setup_agents_tap">Permitir que los agentes toquen las pantallas de Zero</string>
     <!-- "App permissions" is the name of a screen in Buddy. -->
     <string name="setup_agents_tap_info">Para probar Zero con un agente (por ejemplo, Claude Code en Termux con las herramientas del teléfono). Los agentes pueden usar entonces la lista de chats, un chat y esta pantalla de Ajustes. Todo lo que decide qué pueden hacer sigue siendo tuyo: la burbuja, las tarjetas de aprobación, las herramientas de Linux, las opciones del chat y las tareas programadas, y las pantallas de permisos de apps, claves, reglas, habilidades, modo en segundo plano y copia de seguridad.</string>
@@ -2063,7 +2063,7 @@
     <string name="github_sign_out_text">git y GitHub CLI en el Linux de Zero pierden el acceso a tu cuenta.</string>
     <string name="backup_title">Copia y traslado</string>
     <string name="backup_row">Tus chats y ajustes en un solo archivo</string>
-    <string name="backup_intro">Guarda tus chats, ajustes, reglas, imágenes, skills, los proyectos de los agentes y lo que guardan de cada conversación en un solo archivo en Downloads/Buddy. Restáuralo aquí o en otro teléfono.</string>
+    <string name="backup_intro">Guarda tus chats, ajustes, reglas, imágenes, skills, los proyectos de los agentes y lo que guardan de cada conversación en un solo archivo en Downloads/Zero. Restáuralo aquí o en otro teléfono.</string>
     <string name="backup_left_out">No incluye inicios de sesión ni claves de API: tras restaurar, vuelve a iniciar sesión y añade tus claves. Los proyectos no incluyen sus carpetas de compilación.</string>
     <string name="backup_now">Hacer copia ahora</string>
     <string name="backup_restore">Restaurar desde una copia</string>
@@ -2071,7 +2071,7 @@
     <string name="backup_restore_text">Tus chats y ajustes de este teléfono se sustituyen por los de la copia. Zero se reinicia al terminar.</string>
     <string name="backup_making">Haciendo la copia… (los proyectos pueden tardar)</string>
     <string name="backup_restoring">Restaurando…</string>
-    <string name="backup_made">Guardado en Downloads/Buddy/%1$s.</string>
+    <string name="backup_made">Guardado en Downloads/Zero/%1$s.</string>
     <string name="backup_restored">Restaurado. Zero se reinicia ahora.</string>
     <string name="backup_restored_no_linux">Se restauraron tus chats y ajustes. La parte de Linux (skills, proyectos, los registros de los agentes) necesita el Linux de Zero: configura un agente y vuelve a restaurar. Zero se reinicia ahora.</string>
     <string name="backup_failed">No funcionó: %1$s</string>
@@ -2516,7 +2516,7 @@
     <string name="share_linux_text">%1$s: más de los 25 MB que puede tener un adjunto. ¿Enviarlo directamente a la carpeta de este chat en el Linux de Zero? El agente recibe su ruta, para herramientas como unzip.</string>
     <string name="share_linux_send">Enviar a Linux</string>
     <string name="chat_linux_files_keep">Conservar los archivos enviados a Linux tras el chat</string>
-    <string name="chat_linux_files_keep_info">Al borrar el chat, pasan a ~/.buddy/work/incoming en vez de borrarse con él</string>
+    <string name="chat_linux_files_keep_info">Al borrar el chat, pasan a ~/.zero/work/incoming en vez de borrarse con él</string>
     <plurals name="linux_file_more">
         <item quantity="one">%1$d más en espera</item>
         <item quantity="other">%1$d más en espera</item>
@@ -2947,8 +2947,8 @@
     <string name="files_delete_failed">No se pudo eliminar todo. %1$s</string>
     <string name="files_saving">Guardando %1$s en Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d archivo guardado en Downloads/Buddy.</item>
-        <item quantity="other">%1$d archivos guardados en Downloads/Buddy.</item>
+        <item quantity="one">%1$d archivo guardado en Downloads/Zero.</item>
+        <item quantity="other">%1$d archivos guardados en Downloads/Zero.</item>
     </plurals>
     <string name="files_save_failed">No se pudo guardar %1$s: %2$s</string>
     <string name="files_rename_failed">No se pudo cambiar el nombre de %1$s: %2$s</string>
@@ -3177,10 +3177,10 @@
     <string name="storage_steps_info">Lo que muestra Ver pasos, de las 3 últimas ejecuciones de cada chat</string>
     <string name="storage_backups">Copias de seguridad</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">%1$d copia en Downloads/Buddy, no contada arriba</item>
-        <item quantity="other">%1$d copias en Downloads/Buddy, no contadas arriba</item>
+        <item quantity="one">%1$d copia en Downloads/Zero, no contada arriba</item>
+        <item quantity="other">%1$d copias en Downloads/Zero, no contadas arriba</item>
     </plurals>
-    <string name="storage_backups_info">En Downloads/Buddy, hechas en este teléfono</string>
+    <string name="storage_backups_info">En Downloads/Zero, hechas en este teléfono</string>
     <string name="storage_backup_delete">¿Eliminar esta copia?</string>
     <string name="storage_projects_info">Proyectos y carpetas propias de los chats</string>
     <string name="storage_agent_info">Programa, ajustes y conversaciones</string>

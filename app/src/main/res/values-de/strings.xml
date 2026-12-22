@@ -176,10 +176,10 @@
     <string name="update_later">Später</string>
     <string name="update_downloading">Lädt herunter…</string>
     <string name="update_needs_permission">Erlaube Zero, Apps zu installieren, und tippe dann noch einmal auf „Aktualisieren“.</string>
-    <string name="update_error_no_apk">Das Release enthält noch keine buddy.apk.</string>
+    <string name="update_error_no_apk">Das Release enthält noch keine Zero.apk.</string>
     <string name="update_error_download">Der Download ist fehlgeschlagen (%1$s).</string>
     <string name="update_error_not_newer">Die heruntergeladene Datei ist keine neuere Zero-Version und wurde daher nicht geöffnet.</string>
-    <string name="update_failed_manual">%1$s Du bekommst das Update auch unter %2$s (buddy.apk) oder über Obtainium mit automatischen Updates (siehe %3$s).</string>
+    <string name="update_failed_manual">%1$s Du bekommst das Update auch unter %2$s (Zero.apk) oder über Obtainium mit automatischen Updates (siehe %3$s).</string>
 
     <!-- Settings, Appearance: option names. -->
     <string name="prefs_theme_system">System</string>
@@ -328,7 +328,7 @@
     <string name="chat_linux_tools">Linux-Tools</string>
     <string name="chat_linux_tools_info">Befehle, Dateien und App-Builds in Buddys Linux</string>
     <string name="chat_linux_tools_title">Linux-Tools aktivieren?</string>
-    <string name="chat_linux_tools_what">Der Agent kann dann Befehle ausführen, Pakete installieren und Dateien in ~/.buddy/work bearbeiten, also Apps bauen.</string>
+    <string name="chat_linux_tools_what">Der Agent kann dann Befehle ausführen, Pakete installieren und Dateien in ~/.zero/work bearbeiten, also Apps bauen.</string>
     <string name="chat_linux_tools_when">Nur in diesem Chat, ab deiner nächsten Nachricht.</string>
     <string name="chat_linux_tools_risk">Eine bösartige Nachricht oder Webseite auf dem Bildschirm könnte versuchen, ihn zum Ausführen von Befehlen zu verleiten. Freigabekarten schützen weiterhin Senden, Posten, Kaufen und Löschen.</string>
     <string name="chat_linux_tools_turn_on">Aktivieren</string>
@@ -871,7 +871,7 @@
     <string name="codex_pair_failed">Kopplungscode nicht erhalten: %1$s</string>
     <string name="codex_keeps_stopping">Die Sitzung mit Codex bricht immer wieder ab: %1$s</string>
     <string name="ssh_keeps_stopping">Der SSH-Server stoppt immer wieder: %1$s</string>
-    <string name="ssh_key_added">Fertig. Um Buddys Linux aus Termux zu öffnen, gib ssh buddy ein.</string>
+    <string name="ssh_key_added">Fertig. Um Buddys Linux aus Termux zu öffnen, gib ssh zero ein.</string>
     <string name="ssh_code_expired">Dieser Befehl wurde schon benutzt oder ist älter als 10 Minuten. Kopiere ihn erneut in Buddys Einstellungen.</string>
 
     <!-- ===== Settings, the built-in Linux, terminal and sessions (SetupActivity, Linux, Terminal*, MonitorActivity) ===== -->
@@ -1053,7 +1053,7 @@
     <string name="setup_ssh">SSH aus Termux</string>
     <string name="setup_ssh_info">Nutze Buddys Linux aus Termux, über SSH. Verbinden können sich nur Apps auf diesem Smartphone, und nur mit einem Schlüssel.</string>
     <string name="setup_ssh_active">läuft · Port %1$d</string>
-    <string name="setup_ssh_how">Kopiere diesen Befehl und führe ihn einmal in Termux aus, innerhalb von 10 Minuten. Danach öffnest du Buddys Linux, indem du in Termux ssh buddy eingibst.</string>
+    <string name="setup_ssh_how">Kopiere diesen Befehl und führe ihn einmal in Termux aus, innerhalb von 10 Minuten. Danach öffnest du Buddys Linux, indem du in Termux ssh zero eingibst.</string>
 
     <!-- Settings screen: chats left over from when Buddy ran its agents in Termux. -->
     <string name="setup_old_chats_title">Alte Termux-Chats entfernen</string>
@@ -1105,7 +1105,7 @@
     <string name="setup_app_permissions">App-Berechtigungen</string>
     <string name="setup_app_permissions_info">Wähle pro App: Bei „Frei“ arbeitet der Agent dort ohne Rückfragen; bei „Streng“ fragt Zero dich selbst vor Senden, Bezahlen, Löschen …</string>
     <string name="setup_dev_mode">Linux-Tools in neuen Chats</string>
-    <string name="setup_dev_mode_info">Mit Linux-Tools darf der Agent Befehle ausführen, Pakete installieren und Dateien in ~/.buddy/work bearbeiten, also Apps bauen. Neue Chats starten mit dieser Einstellung; jeder Chat kann sie unter seinem Titel ändern.</string>
+    <string name="setup_dev_mode_info">Mit Linux-Tools darf der Agent Befehle ausführen, Pakete installieren und Dateien in ~/.zero/work bearbeiten, also Apps bauen. Neue Chats starten mit dieser Einstellung; jeder Chat kann sie unter seinem Titel ändern.</string>
     <string name="setup_agents_tap">Agenten auf Buddys Bildschirmen tippen lassen</string>
     <string name="setup_agents_tap_info">Zum Testen von Zero mit einem Agenten (zum Beispiel Claude Code in Termux mit den Handy-Tools). Agenten können dann die Chatliste, einen Chat und diesen Einstellungsbildschirm bedienen. Alles, was bestimmt, was sie dürfen, bleibt bei dir: die Blase, Freigabekarten, Linux-Tools, Chat-Optionen und Zeitpläne sowie die Bildschirme für App-Berechtigungen, Schlüssel, Regeln, Skills, Hintergrundmodus und Backup.</string>
     <string name="setup_ask_new_apps">Bei jeder neuen App fragen</string>
@@ -1645,7 +1645,7 @@
     <string name="github_sign_out_text">git und die GitHub CLI in Buddys Linux verlieren den Zugriff auf dein Konto.</string>
     <string name="backup_title">Sichern und umziehen</string>
     <string name="backup_row">Deine Chats und Einstellungen in einer Datei</string>
-    <string name="backup_intro">Speichert deine Chats, Einstellungen, Regeln, Bilder, Skills, die Projekte der Agenten und das, was sie von jedem Gespräch behalten, in einer Datei in Downloads/Buddy. Stell sie hier oder auf einem anderen Handy wieder her.</string>
+    <string name="backup_intro">Speichert deine Chats, Einstellungen, Regeln, Bilder, Skills, die Projekte der Agenten und das, was sie von jedem Gespräch behalten, in einer Datei in Downloads/Zero. Stell sie hier oder auf einem anderen Handy wieder her.</string>
     <string name="backup_left_out">Anmeldungen und API-Schlüssel sind nicht enthalten: Melde dich nach der Wiederherstellung neu an und füge deine Schlüssel wieder hinzu. Bei Projekten fehlen die Build-Ordner.</string>
     <string name="backup_now">Jetzt sichern</string>
     <string name="backup_restore">Aus einer Sicherung wiederherstellen</string>
@@ -1653,7 +1653,7 @@
     <string name="backup_restore_text">Deine Chats und Einstellungen auf diesem Handy werden durch die aus der Sicherung ersetzt. Zero startet danach neu.</string>
     <string name="backup_making">Wird gesichert… (Projekte können etwas dauern)</string>
     <string name="backup_restoring">Wird wiederhergestellt…</string>
-    <string name="backup_made">In Downloads/Buddy/%1$s gespeichert.</string>
+    <string name="backup_made">In Downloads/Zero/%1$s gespeichert.</string>
     <string name="backup_restored">Wiederhergestellt. Zero startet jetzt neu.</string>
     <string name="backup_restored_no_linux">Deine Chats und Einstellungen sind wiederhergestellt. Der Linux-Teil (Skills, Projekte, die Aufzeichnungen der Agenten) braucht Buddys Linux: Richte einen Agenten ein und stell dann noch mal wieder her. Zero startet jetzt neu.</string>
     <string name="backup_failed">Hat nicht geklappt: %1$s</string>
@@ -2098,7 +2098,7 @@
     <string name="share_linux_text">%1$s: mehr als die 25 MB, die ein Anhang haben kann. Stattdessen direkt in den Ordner dieses Chats in Buddys Linux senden? Der Agent bekommt den Pfad, für Tools wie unzip.</string>
     <string name="share_linux_send">An Linux senden</string>
     <string name="chat_linux_files_keep">An die Linux-Tools gesendete Dateien nach dem Chat behalten</string>
-    <string name="chat_linux_files_keep_info">Wird der Chat gelöscht, wandern sie nach ~/.buddy/work/incoming, statt mit ihm zu verschwinden</string>
+    <string name="chat_linux_files_keep_info">Wird der Chat gelöscht, wandern sie nach ~/.zero/work/incoming, statt mit ihm zu verschwinden</string>
     <plurals name="linux_file_more">
         <item quantity="one">%1$d weitere wartet</item>
         <item quantity="other">%1$d weitere warten</item>
@@ -2529,8 +2529,8 @@
     <string name="files_delete_failed">Nicht alles konnte gelöscht werden. %1$s</string>
     <string name="files_saving">Speichere %1$s in Downloads… %2$s</string>
     <plurals name="files_saved_many">
-        <item quantity="one">%1$d Datei in Downloads/Buddy gespeichert.</item>
-        <item quantity="other">%1$d Dateien in Downloads/Buddy gespeichert.</item>
+        <item quantity="one">%1$d Datei in Downloads/Zero gespeichert.</item>
+        <item quantity="other">%1$d Dateien in Downloads/Zero gespeichert.</item>
     </plurals>
     <string name="files_save_failed">%1$s konnte nicht gespeichert werden: %2$s</string>
     <string name="files_rename_failed">%1$s konnte nicht umbenannt werden: %2$s</string>
@@ -2759,10 +2759,10 @@
     <string name="storage_steps_info">Was „Schritte ansehen“ zeigt, für die letzten 3 Läufe jedes Chats</string>
     <string name="storage_backups">Backups</string>
     <plurals name="storage_backups_count">
-        <item quantity="one">%1$d Backup in Downloads/Buddy, oben nicht mitgezählt</item>
-        <item quantity="other">%1$d Backups in Downloads/Buddy, oben nicht mitgezählt</item>
+        <item quantity="one">%1$d Backup in Downloads/Zero, oben nicht mitgezählt</item>
+        <item quantity="other">%1$d Backups in Downloads/Zero, oben nicht mitgezählt</item>
     </plurals>
-    <string name="storage_backups_info">In Downloads/Buddy, auf diesem Telefon erstellt</string>
+    <string name="storage_backups_info">In Downloads/Zero, auf diesem Telefon erstellt</string>
     <string name="storage_backup_delete">Dieses Backup löschen?</string>
     <string name="storage_projects_info">Projekte und die eigenen Ordner der Chats</string>
     <string name="storage_agent_info">Programm, Einstellungen und Unterhaltungen</string>
