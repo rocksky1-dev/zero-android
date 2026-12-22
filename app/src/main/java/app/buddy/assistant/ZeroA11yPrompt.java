@@ -66,7 +66,7 @@ final class ZeroA11yPrompt {
 
             // Icon badge
             ImageView icon = new ImageView(a);
-            icon.setImageResource(R.drawable.ms_settings);
+            icon.setImageResource(R.drawable.ic_zero_settings);
             icon.setColorFilter(Color.parseColor("#2563EB"));
             icon.setPadding(dp(a, 14), dp(a, 14), dp(a, 14), dp(a, 14));
             GradientDrawable icBg = new GradientDrawable();

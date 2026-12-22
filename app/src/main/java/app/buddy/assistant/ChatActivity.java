@@ -971,10 +971,10 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         return ses.messages.isEmpty() ? null : ses.messages.get(ses.messages.size() - 1);
     }
 
-    @Override
     /** True while ChatActivity is in the foreground (suppresses background reply notifications). */
     static volatile boolean shown;
 
+    @Override
     protected void onResume() {
         shown = true;
         if (stepFull != null) stepFull.resume();

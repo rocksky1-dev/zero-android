@@ -75,7 +75,7 @@ final class ZeroReplyNotify {
             Sessions.Msg m = ses.messages.get(i);
             if (m == null) continue;
             if (m.kind == Bubble.Kind.USER) break;
-            if (m.kind == Bubble.Kind.AGENT && m.text != null) {
+            if (m.kind == Bubble.Kind.BUDDY && m.text != null) {
                 String clean = m.text.replaceAll("\\s+", " ").trim();
                 if (!clean.isEmpty()) {
                     return clean.length() > 140 ? clean.substring(0, 140) + "…" : clean;
