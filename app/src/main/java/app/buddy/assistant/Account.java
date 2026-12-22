@@ -75,6 +75,10 @@ final class Account {
     final String agent;
     volatile Step step = Step.CHECKING;
     volatile String detail = "", email = "", plan = "";
+    /** Real-time install/download progress (0..100, or -1 if indeterminate) and human summary ("42 MB / 210 MB • 3.2 MB/s"). */
+    volatile int progressPct = -1;
+    volatile String progressInfo = "";
+    private volatile long lastProgressPostMs = 0;
     /** The sign-in page to open, and (Claude) the OAuth state that the confirmation code ends with. */
     volatile String url, state;
     /** Signing in from another device: show the link (and Codex's one-time code) instead of opening the browser here. */
@@ -356,8 +360,82 @@ final class Account {
         return epoch != then;
     }
 
+    private void setProgress(int pct, String info) {
+        progressPct = Math.max(-1, Math.min(100, pct));
+        progressInfo = info == null ? "" : info;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastProgressPostMs >= 300 || progressPct == 100) {
+            lastProgressPostMs = now;
+            main.removeCallbacks(tell);
+            main.post(tell);
+        }
+    }
+
+    /** Lightweight folder-size watcher to show live MB & speed while apk/npm downloads run inside proot. */
+    private Thread startDiskWatcher(java.util.concurrent.atomic.AtomicBoolean done, java.io.File watchRoot,
+                                    int minPct, int maxPct, long expectedBytes, String stageLabel) {
+        Thread t = new Thread(() -> {
+            long startSize = quickDirSize(watchRoot);
+            long lastSize = startSize;
+            long lastMs = System.currentTimeMillis();
+            long bps = 0;
+            while (!done.get()) {
+                try {
+                    Thread.sleep(600);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (done.get()) return;
+                long cur = quickDirSize(watchRoot);
+                long delta = Math.max(0L, cur - startSize);
+                long now = System.currentTimeMillis();
+                if (now - lastMs >= 500) {
+                    bps = (long) (Math.max(0L, cur - lastSize) * 1000.0 / Math.max(1L, now - lastMs));
+                    lastSize = cur;
+                    lastMs = now;
+                }
+                int pct = expectedBytes > 0
+                        ? minPct + (int) Math.min(maxPct - minPct, (delta * (maxPct - minPct)) / expectedBytes)
+                        : minPct;
+                Context a = app;
+                String dStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, delta) : (delta / (1024 * 1024)) + " MB";
+                String tStr = a != null && expectedBytes > 0 ? " / ~" + android.text.format.Formatter.formatShortFileSize(a, expectedBytes) : "";
+                String sStr = a != null && bps > 1024 ? " • " + android.text.format.Formatter.formatShortFileSize(a, bps) + "/s" : "";
+                setProgress(pct, stageLabel + " • " + dStr + tStr + sStr);
+            }
+        }, "zero-install-watch");
+        t.setDaemon(true);
+        t.start();
+        return t;
+    }
+
+    private static long quickDirSize(java.io.File dir) {
+        if (dir == null || !dir.exists()) return 0;
+        long total = 0;
+        java.util.ArrayDeque<java.io.File> stack = new java.util.ArrayDeque<>();
+        stack.push(dir);
+        int seen = 0;
+        while (!stack.isEmpty() && seen < 6000) {
+            java.io.File f = stack.pop();
+            seen++;
+            if (f.isFile()) {
+                total += f.length();
+            } else {
+                java.io.File[] kids = f.listFiles();
+                if (kids != null) {
+                    for (java.io.File k : kids) stack.push(k);
+                }
+            }
+        }
+        return total;
+    }
+
     private void show(Step s, String d) {
         step = s;
+        if (s != Step.INSTALLING) {
+            progressPct = -1;
+            progressInfo = "";
+        }
         // (an update's last step, its lists looked at again, is over once the agent is)
         if (s != Step.CHECKING && !updating && updateStep == MODELS && updateEndedAt == 0) {
             updateEndedAt = android.os.SystemClock.elapsedRealtime();
@@ -923,16 +1001,30 @@ final class Account {
         new Thread(() -> {
             try {
                 synchronized (Account.class) { // both agents use apk; don't run it twice at once
-                    Linux.install(app);
+                    setProgress(2, "Downloading Linux base…");
+                    Linux.install(app, (done, total, bps) -> {
+                        int pct = total > 0 ? 2 + (int) Math.min(28, done * 28 / total) : 15;
+                        String dStr = android.text.format.Formatter.formatShortFileSize(app, done);
+                        String tStr = total > 0 ? " / " + android.text.format.Formatter.formatShortFileSize(app, total) : "";
+                        String sStr = bps > 1024 ? " • " + android.text.format.Formatter.formatShortFileSize(app, bps) + "/s" : "";
+                        setProgress(pct, "Linux • " + dStr + tStr + sStr);
+                    });
                     Helper.sync(app); // (also points apk and npm at the chosen download server, see Mirrors)
                     set(Step.INSTALLING, app.getString(R.string.account_installing_tools));
-                    String o = Linux.exec(app, Linux.apk(240) + "update -q && " + Linux.apk(240) + "add -q bash curl jq libgcc libstdc++ ripgrep git "
-                            + "ca-certificates procps coreutils findutils"
-                            + (claude() || agy() || grok() || vibe() || muse() || hermes() ? "" : " nodejs npm")
-                            + (agy() ? " util-linux-misc" : "") // script: Antigravity's sign-in needs a terminal
-                            + (vibe() ? " python3 zstd" : "") // Vibe's Python side, and zstd for the glibc it runs on
-                            + (hermes() ? " python3" : "")
-                            + " && echo TOOLS_OK", 1200);
+                    java.util.concurrent.atomic.AtomicBoolean apkDone = new java.util.concurrent.atomic.AtomicBoolean(false);
+                    startDiskWatcher(apkDone, new java.io.File(Linux.root(app), "usr"), 30, 50, 95L * 1024 * 1024, "Tools");
+                    String o;
+                    try {
+                        o = Linux.exec(app, Linux.apk(240) + "update -q && " + Linux.apk(240) + "add -q bash curl jq libgcc libstdc++ ripgrep git "
+                                + "ca-certificates procps coreutils findutils"
+                                + (claude() || agy() || grok() || vibe() || muse() || hermes() ? "" : " nodejs npm")
+                                + (agy() ? " util-linux-misc" : "") // script: Antigravity's sign-in needs a terminal
+                                + (vibe() ? " python3 zstd" : "") // Vibe's Python side, and zstd for the glibc it runs on
+                                + (hermes() ? " python3" : "")
+                                + " && echo TOOLS_OK", 1200);
+                    } finally {
+                        apkDone.set(true);
+                    }
                     if (!o.contains("TOOLS_OK")) throw new IOException(Linux.lockNote(app, tail(o)));
                 }
                 if (claude()) {
@@ -996,9 +1088,17 @@ final class Account {
                     if (!o.contains("AGENT_OK")) throw new IOException(tail(o));
                 } else if (opencode()) {
                     set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));
-                    // OpenCode 2 (npm @opencode/cli), always a fresh install (OC_REMOVE)
-                    String o = Linux.exec(app, OC_REMOVE + " npm install -g @opencode/cli >/tmp/npm.log 2>&1;"
-                            + " tail -5 /tmp/npm.log;" + OC_GLIBC + " opencode --version && echo AGENT_OK", 1800);
+                    java.util.concurrent.atomic.AtomicBoolean ocDone = new java.util.concurrent.atomic.AtomicBoolean(false);
+                    startDiskWatcher(ocDone, new java.io.File(Linux.root(app), "usr/local/lib/node_modules"), 52, 96, 210L * 1024 * 1024, "OpenCode");
+                    String o;
+                    try {
+                        // OpenCode 2 (npm @opencode/cli), always a fresh install (OC_REMOVE)
+                        o = Linux.exec(app, OC_REMOVE + " npm install -g @opencode/cli >/tmp/npm.log 2>&1;"
+                                + " tail -5 /tmp/npm.log;" + OC_GLIBC + " opencode --version && echo AGENT_OK", 1800);
+                    } finally {
+                        ocDone.set(true);
+                    }
+                    setProgress(100, "OpenCode ready");
                     if (!o.contains("AGENT_OK")) throw new IOException(tail(o));
                 } else {
                     set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));

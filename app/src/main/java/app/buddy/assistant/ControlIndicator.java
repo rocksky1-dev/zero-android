@@ -21,7 +21,7 @@ final class ControlIndicator {
     static final String CHANNEL = "control", ACTION_STOP = "app.buddy.assistant.STOP_CONTROL";
     private static final int NOTIFICATION_ID = 7;
     /** Idle time before it hides when no Buddy chat is running (e.g. a terminal session using the tools). */
-    private static final long IDLE_EXTERNAL_MS = 15_000, IDLE_BUDDY_MS = 4_000, TICK_MS = 1_000;
+    private static final long IDLE_EXTERNAL_MS = 5_000, IDLE_BUDDY_MS = 1_500, TICK_MS = 750;
 
     private final BuddyService svc;
     private final ZeroEdgeOverlay edgeOverlay;

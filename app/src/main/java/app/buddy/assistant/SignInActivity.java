@@ -141,14 +141,34 @@ public class SignInActivity extends Screen implements Account.Listener {
                         : R.string.signin_install_size_codex)));
                 primary(getString(R.string.signin_install, acc.name()), v -> acc.install(this));
                 break;
-            case INSTALLING:
+            case INSTALLING: {
                 header(R.drawable.ms_terminal, getString(acc.updating ? R.string.signin_updating : R.string.signin_installing),
                         acc.detail, false);
-                spinnerRow();
+                android.widget.ProgressBar pBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                pBar.setIndeterminate(acc.progressPct < 0);
+                pBar.setMax(100);
+                if (acc.progressPct >= 0) pBar.setProgress(acc.progressPct);
+                pBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+                LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 8));
+                pbLp.topMargin = dp(this, 10);
+                pbLp.bottomMargin = dp(this, 6);
+                body.addView(pBar, pbLp);
+                if (acc.progressPct >= 0 || (acc.progressInfo != null && !acc.progressInfo.isEmpty())) {
+                    String pLine = (acc.progressPct >= 0 ? acc.progressPct + "%" : "")
+                            + ((acc.progressInfo != null && !acc.progressInfo.isEmpty())
+                            ? (acc.progressPct >= 0 ? "  •  " : "") + acc.progressInfo : "");
+                    TextView pt = monoText(this, pLine, 12, ACCENT_TEXT);
+                    pt.setPaddingRelative(0, 0, 0, dp(this, 8));
+                    body.addView(pt, full());
+                } else {
+                    spinnerRow();
+                }
                 note(getString(R.string.signin_install_wait));
                 // (its steps, its last line and Cancel, as from a chat's agent chip)
                 if (acc.updating) secondary(getString(R.string.agent_update_show), v -> UpdateSheet.show(this, acc.agent));
                 break;
+            }
             case SIGNED_OUT:
                 if (acc.opencode()) {
                     openCodeReady();

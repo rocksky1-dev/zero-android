@@ -1317,7 +1317,7 @@ final class Prefs {
 
     /** Auto/default screen share (1 FPS) in Gemini Live Mode. */
     static boolean zeroLiveScreenShare(Context c) {
-        return sp(c).getBoolean("zero_live_screen_share", true);
+        return sp(c).getBoolean("zero_live_screen_share", false);
     }
 
     static void setZeroLiveScreenShare(Context c, boolean on) {

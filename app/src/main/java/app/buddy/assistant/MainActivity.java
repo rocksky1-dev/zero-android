@@ -109,6 +109,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         fp.bottomMargin = dp(this, 104); // above the floating nav
         root.addView(fab, fp);
         setContentView(root);
+        if (state == null) ZeroA11yPrompt.resetDismiss();
         // New chat from the home screen: same as the button, so the user's choice (#141) applies too
         if (state == null && getIntent().getBooleanExtra("newChat", false)) list.post(this::newChat);
     }
@@ -119,9 +120,9 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     @Override
     protected void onResume() {
         super.onResume();
-        if (!zeroA11yPrompted && BuddyService.get() == null) {
-            zeroA11yPrompted = true;
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::showAccessibilityPopup, 380);
+        if (!SetupState.accessibilityEnabled(this)) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    () -> ZeroA11yPrompt.showIfOff(MainActivity.this, false), 260);
         }
         if (isFinishing()) return;
         Prefs.setLeftChat(this, null); // the list is what the user sees now: Buddy's icon opens it next time (#133)
@@ -927,34 +928,8 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         d[0].show();
     }
 
-    private static boolean zeroA11yPrompted;
-
-    /** Instant popup when Accessibility is OFF, redirecting straight to Android Accessibility settings. */
+    /** Instant centered UI popup when Accessibility is OFF, redirecting straight to Accessibility settings. */
     private void showAccessibilityPopup() {
-        if (isFinishing() || BuddyService.get() != null) return;
-        final Dialog[] d = new Dialog[1];
-        LinearLayout c = column(this);
-        c.addView(title(this, "Turn on Accessibility", 19));
-        TextView msg = text(this, "Zero needs Accessibility enabled to tap, scroll, read screens, and show the smooth AI cursor.", 13, MUTED);
-        msg.setPaddingRelative(0, dp(this, 6), 0, dp(this, 16));
-        c.addView(msg);
-
-        Button turnOn = button(this, "Turn On in Settings", true);
-        turnOn.setOnClickListener(v -> {
-            d[0].dismiss();
-            try {
-                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            } catch (Throwable ignored) {}
-        });
-        c.addView(turnOn, full());
-
-        Button later = button(this, "Later", false);
-        later.setOnClickListener(v -> d[0].dismiss());
-        LinearLayout.LayoutParams lp = full();
-        lp.topMargin = dp(this, 8);
-        c.addView(later, lp);
-
-        d[0] = bottomSheet(this, c);
-        d[0].show();
+        ZeroA11yPrompt.showIfOff(this, true);
     }
 }

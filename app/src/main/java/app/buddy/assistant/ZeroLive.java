@@ -54,7 +54,7 @@ final class ZeroLive {
     private final ExecutorService toolExec = Executors.newSingleThreadExecutor();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean micOn = new AtomicBoolean(true);
-    private final AtomicBoolean screenShareOn = new AtomicBoolean(true);
+    private final AtomicBoolean screenShareOn = new AtomicBoolean(false);
     private final AtomicBoolean phoneActionsOn = new AtomicBoolean(true);
     private final AtomicBoolean speaking = new AtomicBoolean(false);
     private final AtomicLong lastAudioOutMs = new AtomicLong(0);
@@ -68,6 +68,7 @@ final class ZeroLive {
     private Thread screenThread;
     private Thread speakWatcher;
     private boolean autoMinimizedThisSession = false;
+    private String lastLegend = "";
 
     ZeroLive(Context ctx) {
         this.ctx = ctx.getApplicationContext();
@@ -97,6 +98,7 @@ final class ZeroLive {
     void setScreenShareOn(boolean on) {
         screenShareOn.set(on);
         if (on && running.get() && screenThread == null) startScreenLoop();
+        if (!on) autoMinimizedThisSession = false;
     }
 
     void start(String apiKey, String model, String voice, boolean shareScreen, boolean allowActions) {
@@ -104,6 +106,7 @@ final class ZeroLive {
         this.screenShareOn.set(shareScreen);
         this.phoneActionsOn.set(allowActions);
         this.autoMinimizedThisSession = false;
+        this.lastLegend = "";
 
         String chosenModel = (model == null || model.trim().isEmpty()) ? "gemini-live-1" : model.trim();
         String chosenVoice = (voice == null || voice.trim().isEmpty()) ? "Charon" : voice.trim();
@@ -215,8 +218,10 @@ final class ZeroLive {
             String sysText = "You are Zero, a confident, ultra-fast, sharp AI voice & phone-control assistant made by SHIVAM. Speak boldly, clearly, and naturally with zero hesitation. "
                     + "Speak naturally and concisely in the user's language (Hindi, Hinglish, or English). "
                     + "Never call yourself Buddy or Gemini. If asked who made you, say: Made by SHIVAM. "
-                    + "When the user asks to open an app, tap, type, scroll, or check something on their phone, "
-                    + "immediately call the matching phone tool (open_app, read_screen, tap, type_text, scroll, swipe, press, list_apps, open_url). "
+                    + "DEFAULT MODE IS CASUAL VOICE CHAT: Do NOT enter agentic mode, do NOT call phone or screen tools, and do NOT act like you are watching the screen during normal conversation. "
+                    + "ONLY when the user explicitly asks to open an app, tap, type, scroll, search YouTube/Google, change settings, or read/check something on their phone, "
+                    + "immediately call the matching phone tool (open_app, tap_element, youtube_search, google_search, open_settings, read_screen, tap, type_text, scroll, swipe, press, list_apps, open_url). "
+                    + "IMPORTANT FOR 100% TAP ACCURACY: Every screen frame sent to you has invisible blue numbered badges [1], [2], [3]... drawn on clickable buttons (the user does NOT see these numbers). ALWAYS prefer tap_element(id) with the exact badge number instead of guessing x,y coordinates! "
                     + "Before paying money, sending a message, or deleting something, ask the user briefly out loud first.";
 
             JSONObject setup = new JSONObject()
@@ -243,7 +248,9 @@ final class ZeroLive {
                 new JSONObject().put("app", prop("string", "App name or package name")), new String[]{"app"}));
         arr.put(fn("read_screen", "Read visible text and UI elements on the current phone screen.",
                 new JSONObject(), new String[]{}));
-        arr.put(fn("tap", "Tap a visible button/label or x,y coordinate on the phone screen.",
+        arr.put(fn("tap_element", "Tap an interactive screen element with 100% accuracy using its numbered badge ID [1], [2], [3]... shown on the screen frame. ALWAYS prefer this over guessing coordinates.",
+                new JSONObject().put("id", prop("integer", "Element badge number from the screen frame (e.g. 1, 2, 3)")), new String[]{"id"}));
+        arr.put(fn("tap", "Fallback: tap a visible button/label or x,y coordinate on the phone screen.",
                 new JSONObject()
                         .put("text", prop("string", "Visible label or button text to tap"))
                         .put("x", prop("number", "X coordinate in pixels (optional)"))
@@ -401,7 +408,15 @@ final class ZeroLive {
                         toolOut = new JSONObject().put("error", "Accessibility service is turned off. Please enable Zero in Android Accessibility settings.");
                     } else {
                         JSONObject rawRes;
-                        if ("youtube_search".equals(name)) {
+                        if ("tap_element".equals(name)) {
+                            int elId = args.optInt("id", -1);
+                            ZeroScreenMap.El el = ZeroScreenMap.find(elId);
+                            if (el == null) {
+                                rawRes = new JSONObject().put("error", "Element #" + elId + " not found. Use a number from the latest screen frame or call read_screen.");
+                            } else {
+                                rawRes = svc.callTool("tap", new JSONObject().put("x", el.cx).put("y", el.cy));
+                            }
+                        } else if ("youtube_search".equals(name)) {
                             String q = android.net.Uri.encode(args.optString("query", ""));
                             rawRes = svc.callTool("open_url", new JSONObject().put("url", "https://www.youtube.com/results?search_query=" + q));
                         } else if ("google_search".equals(name)) {
@@ -448,9 +463,12 @@ final class ZeroLive {
     }
 
     private static boolean isVisualPhoneTool(String name) {
-        return "open_app".equals(name) || "tap".equals(name) || "type_text".equals(name)
+        return "open_app".equals(name) || "tap_element".equals(name) || "tap".equals(name)
+                || "long_press".equals(name) || "type_text".equals(name)
                 || "scroll".equals(name) || "swipe".equals(name) || "read_screen".equals(name)
-                || "open_url".equals(name) || "press".equals(name);
+                || "open_url".equals(name) || "press".equals(name)
+                || "youtube_search".equals(name) || "google_search".equals(name)
+                || "open_settings".equals(name);
     }
 
     private static String formatToolLabel(String name, JSONObject args) {
@@ -462,6 +480,11 @@ final class ZeroLive {
             case "set_alarm": return "Setting alarm";
             case "set_timer": return "Setting timer";
             case "device_status": return "Checking device status";
+            case "tap_element": {
+                int elId = args.optInt("id", -1);
+                ZeroScreenMap.El el = ZeroScreenMap.find(elId);
+                return (el != null && !el.label.isEmpty()) ? "Tapping \u201c" + el.label + "\u201d" : "Tapping #" + elId;
+            }
             case "tap": {
                 String t = args.optString("text", "");
                 return t.isEmpty() ? "Tapping screen" : "Tapping “" + t + "”";
@@ -612,19 +635,61 @@ final class ZeroLive {
                         if (item != null && "image".equals(item.optString("type"))) {
                             String b64 = item.optString("data", "");
                             if (!b64.isEmpty()) {
+                                byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                                String sendB64 = b64;
+                                String legend = "";
+                                if (bmp != null) {
+                                    // Keep the preview 100% clean (no numbers shown to user)
+                                    final Bitmap previewBmp = bmp;
+                                    main.post(() -> {
+                                        if (listener != null) listener.onScreenPreview(previewBmp, "Screen sharing • 1 FPS");
+                                    });
+                                    // Build invisible Set-of-Mark badges ONLY for the AI frame
+                                    int screenW = ctx.getResources().getDisplayMetrics().widthPixels;
+                                    int screenH = ctx.getResources().getDisplayMetrics().heightPixels;
+                                    try {
+                                        android.view.WindowManager wm = (android.view.WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+                                        if (wm != null) {
+                                            android.util.DisplayMetrics realDm = new android.util.DisplayMetrics();
+                                            wm.getDefaultDisplay().getRealMetrics(realDm);
+                                            if (realDm.widthPixels > 0 && realDm.heightPixels > 0) {
+                                                screenW = realDm.widthPixels;
+                                                screenH = realDm.heightPixels;
+                                            }
+                                        }
+                                    } catch (Throwable ignored) {}
+                                    java.util.List<ZeroScreenMap.El> els = ZeroScreenMap.capture(svc, 50);
+                                    if (!els.isEmpty()) {
+                                        Bitmap annotated = ZeroScreenMap.annotate(bmp, els, screenW, screenH);
+                                        if (annotated != null && annotated != bmp) {
+                                            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                            if (annotated.compress(Bitmap.CompressFormat.JPEG, 82, baos)) {
+                                                sendB64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                            }
+                                            annotated.recycle();
+                                        }
+                                        legend = ZeroScreenMap.legend(els);
+                                    }
+                                }
                                 JSONObject msg = new JSONObject()
                                         .put("realtimeInput", new JSONObject()
                                                 .put("mediaChunks", new JSONArray()
                                                         .put(new JSONObject()
                                                                 .put("mimeType", "image/jpeg")
-                                                                .put("data", b64))));
+                                                                .put("data", sendB64))));
                                 ws.sendText(msg.toString());
-                                byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                                if (bmp != null) {
-                                    main.post(() -> {
-                                        if (listener != null) listener.onScreenPreview(bmp, "Screen sharing • 1 FPS");
-                                    });
+                                if (!legend.isEmpty() && !legend.equals(lastLegend)) {
+                                    lastLegend = legend;
+                                    JSONObject legMsg = new JSONObject()
+                                            .put("clientContent", new JSONObject()
+                                                    .put("turns", new JSONArray()
+                                                            .put(new JSONObject()
+                                                                    .put("role", "user")
+                                                                    .put("parts", new JSONArray()
+                                                                            .put(new JSONObject().put("text", legend)))))
+                                                    .put("turnComplete", false));
+                                    ws.sendText(legMsg.toString());
                                 }
                             }
                             break;

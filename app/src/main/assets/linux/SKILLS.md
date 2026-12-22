@@ -172,3 +172,15 @@ zip_folder("output", "output/zero_deliverables.zip")
 - Transparent PNG/WebP has clean alpha edges (no ugly white/green halo).
 - Audio clips cleanly without harsh distortion (`np.clip(-1.0, 1.0)`).
 - Always summarize exact output filename(s), format, resolution/duration, and file size.
+
+
+## Pro Logo & Brand Graphic Recipe (4× Supersampled PNG — Studio Quality)
+When asked for a logo, app icon, banner, or poster PNG (never refuse!):
+1. Render canvas at **2048×2048** (or `2×–4×` target size), then downsample to `1024×1024` with `Image.LANCZOS` for razor-sharp anti-aliasing.
+2. Layer stack:
+   - Deep dark radial or diagonal multi-stop gradient backdrop (e.g. `#060B1F → #131B45 → #2B1760`) OR transparent RGBA background if requested.
+   - Subtle ambient glow rings (`GaussianBlur(radius=90)`) in electric cyan (`#38BDF8`), royal blue (`#2563EB`), and violet (`#8B5CF6`).
+   - Crisp geometric mark (hexagon/squircle/interlocking vector ring) with inner glossy specular highlight + subtle rim stroke.
+   - Modern bold typography centered with balanced tracking and soft drop shadow (load DejaVuSans-Bold / LiberationSans-Bold or fallback gracefully).
+3. Save with `img.save("logo.png", optimize=True)` and verify file size > 20 KB before returning.
+4. Always use real PNG/MP4/GIF/WAV output files — never just hand the user raw SVG code and ask them to convert it online!

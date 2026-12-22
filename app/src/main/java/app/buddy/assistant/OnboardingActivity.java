@@ -399,8 +399,25 @@ public class OnboardingActivity extends Screen implements Account.Listener {
                         : acc.hermes() ? R.string.onboarding_agent_download_hermes
                         : R.string.onboarding_agent_download_codex)), 14,
                         acc.step == Account.Step.ERROR ? ERR : MUTED);
-                how.setPaddingRelative(0, dp(this, 10), 0, installing ? 0 : dp(this, 10));
+                how.setPaddingRelative(0, dp(this, 10), 0, installing ? dp(this, 8) : dp(this, 10));
                 card.addView(how);
+                if (installing) {
+                    android.widget.ProgressBar pBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                    pBar.setIndeterminate(acc.progressPct < 0);
+                    pBar.setMax(100);
+                    if (acc.progressPct >= 0) pBar.setProgress(acc.progressPct);
+                    pBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+                    LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 7));
+                    pbLp.bottomMargin = dp(this, 4);
+                    card.addView(pBar, pbLp);
+                    if (acc.progressPct >= 0 || (acc.progressInfo != null && !acc.progressInfo.isEmpty())) {
+                        String pLine = (acc.progressPct >= 0 ? acc.progressPct + "%" : "")
+                                + ((acc.progressInfo != null && !acc.progressInfo.isEmpty())
+                                ? (acc.progressPct >= 0 ? "  •  " : "") + acc.progressInfo : "");
+                        card.addView(monoText(this, pLine, 12, ACCENT_TEXT), full());
+                    }
+                }
                 if (!installing && !(installed && acc.opencode())) {
                     Button b = button(this, installed ? getString(acc.claude() ? R.string.onboarding_sign_in_claude
                             : acc.agy() ? R.string.onboarding_sign_in_google : acc.grok() ? R.string.onboarding_sign_in_grok

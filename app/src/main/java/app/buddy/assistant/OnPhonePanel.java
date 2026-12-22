@@ -245,6 +245,49 @@ final class OnPhonePanel {
 
         body.addView(header(a.getString(R.string.onphone_models), a.getString(R.string.onphone_free_space,
                 Formatter.formatShortFileSize(a, Math.max(Linux.root(a).getUsableSpace(), Storage.free(a))))), full());
+        // Featured community model: Qwen2.5-Coder 1.5B Abliterated (bartowski Q4_K_M GGUF)
+        {
+            final String qFile = "Qwen2.5-Coder-1.5B-Instruct-abliterated-Q4_K_M.gguf";
+            final String qUrl = "https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-abliterated-GGUF/resolve/main/" + qFile + "?download=true";
+            final long qSize = 1117320768L; // ~1.12 GB
+            final java.io.File savedQ = new java.io.File(ZeroLocalModels.modelsDir(a), qFile);
+            final boolean haveQ = savedQ.isFile() && savedQ.length() > 100L * 1024 * 1024;
+
+            LinearLayout qr = column(a);
+            qr.setBackground(rounded(a, CARD, 18));
+            qr.setPaddingRelative(dp(a, 14), dp(a, 14), dp(a, 14), dp(a, 14));
+            LinearLayout qh = row(a);
+            qh.setGravity(Gravity.CENTER_VERTICAL);
+            qh.addView(tintTile(a, R.drawable.bd_cube, haveQ ? OK : ACCENT_TEXT));
+            LinearLayout qn = column(a);
+            TextView qTitle = text(a, "Qwen2.5-Coder 1.5B Abliterated", 16, TEXT);
+            qTitle.setTypeface(sans(a, 600));
+            qn.addView(qTitle);
+            if (haveQ) {
+                qn.addView(text(a, "Downloaded • Tap Copy cmd to run", 12, OK));
+            }
+            qh.addView(qn, weight1());
+            Button qb = button(a, haveQ ? "Copy cmd" : a.getString(R.string.onphone_download), !haveQ);
+            qb.setOnClickListener(v -> {
+                if (haveQ) {
+                    ZeroLocalModels.copyRunCommand(a, savedQ);
+                } else {
+                    ZeroLocalModels.showPresetDownloadDialog(a,
+                            "Qwen2.5-Coder 1.5B Abliterated", qUrl, qFile, qSize, this::build);
+                }
+            });
+            qh.addView(qb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(a, 44)));
+            qr.addView(qh, full());
+            TextView qNote = text(a, "By bartowski (Q4_K_M GGUF). Fast uncensored coding & chat model — runs offline via llama.cpp.", 13, TEXT2);
+            qNote.setPaddingRelative(0, dp(a, 10), 0, 0);
+            qr.addView(qNote, full());
+            TextView qMeta = monoText(a, "1.12 GB  •  Apache-2.0  •  Q4_K_M", 12, MUTED);
+            qMeta.setPaddingRelative(0, dp(a, 10), 0, 0);
+            qr.addView(qMeta, full());
+            LinearLayout.LayoutParams qmp = full();
+            qmp.bottomMargin = dp(a, 10);
+            body.addView(qr, qmp);
+        }
         boolean first = true;
         for (OnPhone.Model m : OnPhone.MODELS) {
             if (!OnPhone.offered(a, m)) continue;

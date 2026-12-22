@@ -48,12 +48,21 @@ final class Linux {
         return !java.nio.file.Files.notExists(new File(root(c), "etc/alpine-release").toPath());
     }
 
+    /** Live byte/speed progress callback for Linux downloads. */
+    interface ProgressListener {
+        void onProgress(long done, long total, long bps);
+    }
+
     /** Downloads, verifies and unpacks Alpine. Safe to call again; it starts over if a previous try didn't finish. */
     static synchronized void install(Context c) throws IOException {
+        install(c, null);
+    }
+
+    static synchronized void install(Context c, ProgressListener pl) throws IOException {
         if (installed(c)) return;
         File root = root(c); // (what is there stays until the new one is unpacked: a failed download loses nothing)
         File tgz = new File(c.getCacheDir(), "alpine.tar.gz");
-        download(Mirrors.alpine(c) + ALPINE_PATH, tgz);
+        download(Mirrors.alpine(c) + ALPINE_PATH, tgz, pl);
         String sum = sha256(tgz);
         if (!ALPINE_SHA256.equals(sum)) {
             tgz.delete();
@@ -232,14 +241,32 @@ final class Linux {
 
     // ------------------------------------------------------------------ helpers
 
-    private static void download(String url, File to) throws IOException {
+    private static void download(String url, File to, ProgressListener pl) throws IOException {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         con.setConnectTimeout(20000);
         con.setReadTimeout(60000);
         try (InputStream in = openOk(con); OutputStream out = new FileOutputStream(to)) {
+            long total = con.getContentLengthLong();
+            long done = 0;
+            long lastMs = System.currentTimeMillis();
+            long lastBytes = 0;
+            long bps = 0;
             byte[] buf = new byte[64 * 1024];
             int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                done += n;
+                if (pl != null) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastMs >= 250) {
+                        bps = (long) ((done - lastBytes) * 1000.0 / Math.max(1L, now - lastMs));
+                        lastMs = now;
+                        lastBytes = done;
+                        pl.onProgress(done, total, bps);
+                    }
+                }
+            }
+            if (pl != null) pl.onProgress(done, total > 0 ? total : done, bps);
         } finally {
             con.disconnect();
         }

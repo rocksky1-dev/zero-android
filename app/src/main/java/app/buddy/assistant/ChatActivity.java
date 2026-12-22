@@ -972,7 +972,11 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     }
 
     @Override
+    /** True while ChatActivity is in the foreground (suppresses background reply notifications). */
+    static volatile boolean shown;
+
     protected void onResume() {
+        shown = true;
         if (stepFull != null) stepFull.resume();
         super.onResume();
         if (ses == null || isFinishing()) return;
@@ -1124,6 +1128,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
 
     @Override
     protected void onPause() {
+        shown = false;
         Account.removeListener(agentsChanged);
         KEPT.flush(); // (the box's text on disk now: the app may be closed from here)
         if (helpersBox != null) helpersBox.removeCallbacks(helperTick);

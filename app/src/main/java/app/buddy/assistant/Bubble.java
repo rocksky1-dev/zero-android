@@ -180,7 +180,8 @@ final class Bubble implements ChatHub.Listener {
         createArcs();
         createDismissTarget();
         root.setVisibility(View.GONE);
-        wm.addView(root, lp);
+        // Floating robot bubble popup permanently disabled — not added to WindowManager
+        root.setVisibility(View.GONE);
         createThumb();
         hub = ChatHub.get(svc);
         radial = new RadialMenu(svc, wm);
@@ -1317,7 +1318,7 @@ final class Bubble implements ChatHub.Listener {
                 || (pendingConfirm != null && !cardListed)
                 || (svc.paused() && !hiddenInPause) || talkListening)); // (it listens: it stays till that's done)
         boolean wasHidden = root.getVisibility() != View.VISIBLE;
-        root.setVisibility(show ? View.VISIBLE : View.GONE);
+        root.setVisibility(View.GONE); // Permanently disabled floating robot bubble popup
         if (show && wasHidden && !expanded) popIn();
         else if (show && wasHidden) paintStrip(); // (its clock stood while hidden)
         if (!show) {
@@ -1394,7 +1395,7 @@ final class Bubble implements ChatHub.Listener {
 
     private void feedArcs() {
         if (arcs == null || dismissCircle == null) return;
-        arcs.setVisibility(View.VISIBLE);
+        arcs.setVisibility(View.GONE); // Disabled floating bubble arcs
         int[] t = targetCenter();
         arcs.update(lp.x + faceOffX, lp.y + lpToScreenY + faceOffY, t[0], t[1], overTarget);
     }
@@ -1451,7 +1452,7 @@ final class Bubble implements ChatHub.Listener {
             dismissCircle.setScaleX(1f);
             dismissCircle.setScaleY(1f);
             dismissWindow.setAlpha(0f);
-            dismissWindow.setVisibility(View.VISIBLE);
+            dismissWindow.setVisibility(View.GONE); // Disabled dismiss X zone
             dismissWindow.animate().alpha(1f).setDuration(120).start();
             dismissCircle.setBackground(electrode(false));
             dismissCircle.setColorFilter(0xFFFFFFFF);

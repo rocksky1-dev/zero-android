@@ -252,10 +252,17 @@ public class ZeroLiveActivity extends Activity {
         });
         dock.addView(micBtn, dockLp());
 
-        // 2. Screen Share Toggle
-        shareBtn = dockCircle(R.drawable.ic_zero_screen, Color.parseColor("#6D5BFF"), Color.WHITE);
+        // 2. Screen Share Toggle (OFF by default — auto-enables only when a phone task starts)
+        boolean initShare = Prefs.zeroLiveScreenShare(this);
+        shareBtn = dockCircle(R.drawable.ic_zero_screen,
+                initShare ? Color.parseColor("#6D5BFF") : Color.parseColor("#E8EEF9"),
+                initShare ? Color.WHITE : Color.parseColor("#475569"));
         shareBtn.setOnClickListener(v -> {
             boolean next = !live.isScreenShareOn();
+            if (next && !SetupState.accessibilityEnabled(ZeroLiveActivity.this)) {
+                ZeroA11yPrompt.showIfOff(ZeroLiveActivity.this, true);
+                return;
+            }
             live.setScreenShareOn(next);
             previewCard.setVisibility(next ? View.VISIBLE : View.GONE);
             styleDockCircle(shareBtn, next ? Color.parseColor("#6D5BFF") : Color.parseColor("#E8EEF9"),
@@ -379,6 +386,10 @@ public class ZeroLiveActivity extends Activity {
             @Override
             public void onAutoMinimizeForPhoneAction(String name, String displayLabel) {
                 // Smoothly shrink Zero Live face down and hand off to ZeroLiveOverlay!
+                if (!SetupState.accessibilityEnabled(ZeroLiveActivity.this)) {
+                    ZeroA11yPrompt.showIfOff(ZeroLiveActivity.this, true);
+                    return;
+                }
                 BuddyService svc = BuddyService.get();
                 if (svc != null) {
                     ZeroLiveOverlay.show(
@@ -416,7 +427,15 @@ public class ZeroLiveActivity extends Activity {
 
             @Override
             public void onScreenPreview(Bitmap bmp, String statusText) {
-                if (previewImg != null && bmp != null) previewImg.setImageBitmap(bmp);
+                if (previewImg != null && bmp != null) {
+                    previewImg.setImageBitmap(bmp);
+                    if (previewCard != null && previewCard.getVisibility() != View.VISIBLE) {
+                        previewCard.setVisibility(View.VISIBLE);
+                    }
+                    if (shareBtn != null) {
+                        styleDockCircle(shareBtn, Color.parseColor("#6D5BFF"), Color.WHITE);
+                    }
+                }
             }
 
             @Override
@@ -603,7 +622,7 @@ public class ZeroLiveActivity extends Activity {
 
         // Toggles
         final Switch screenSw = new Switch(this);
-        screenSw.setText("Share live screen (1 FPS)");
+        screenSw.setText("Share live screen (off by default, auto-on for tasks)");
         screenSw.setTextSize(14);
         screenSw.setTextColor(Color.parseColor("#0B1636"));
         screenSw.setChecked(Prefs.zeroLiveScreenShare(this));

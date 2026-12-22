@@ -3576,6 +3576,7 @@ final class ChatHub {
         boolean now = runningCount() > 0;
         if (wasRunning && !now) {
             lastRunEndedAt = SystemClock.elapsedRealtime();
+            ZeroReplyNotify.notifyFinished(app, sessions.current);
             BuddyService svc = BuddyService.get();
             if (svc != null) svc.onRunsEnded();
         }
