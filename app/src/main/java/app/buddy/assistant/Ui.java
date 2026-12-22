@@ -2275,17 +2275,17 @@ final class Ui {
             boolean on = i == active;
             LinearLayout it = row(a);
             it.setGravity(Gravity.CENTER);
-            it.setPaddingRelative(dp(a, 8), 0, dp(a, 8), 0);
-            it.setMinimumHeight(dp(a, 56));
+            it.setPaddingRelative(dp(a, 4), 0, dp(a, 4), 0);
+            it.setMinimumHeight(dp(a, 54));
             if (on) it.setBackground(ZeroGlass.activeChip(a, 28));
             else it.setBackgroundResource(ripple(a, true));
             FrameLayout iconBox = new FrameLayout(a);
-            iconBox.addView(icon(a, (Integer) items[i][0], on ? TEXT : MUTED, 20),
-                    new FrameLayout.LayoutParams(dp(a, 20), dp(a, 20), Gravity.CENTER));
-            it.addView(iconBox, new LinearLayout.LayoutParams(dp(a, 28), dp(a, 28)));
-            TextView label = single(text(a, (String) items[i][1], 14, on ? TEXT : MUTED));
+            iconBox.addView(icon(a, (Integer) items[i][0], on ? TEXT : MUTED, 18),
+                    new FrameLayout.LayoutParams(dp(a, 18), dp(a, 18), Gravity.CENTER));
+            it.addView(iconBox, new LinearLayout.LayoutParams(dp(a, 22), dp(a, 22)));
+            TextView label = single(text(a, (String) items[i][1], 12, on ? TEXT : MUTED));
             label.setTypeface(sans(a, on ? 600 : 500));
-            label.setPaddingRelative(dp(a, 6), 0, 0, 0);
+            label.setPaddingRelative(dp(a, 4), 0, 0, 0);
             it.addView(label);
             if (i == NAV_SESSIONS && sessionsBadge > 0) {
                 TextView b = text(a, String.valueOf(sessionsBadge), 11, ON_ACCENT);
@@ -2315,7 +2315,7 @@ final class Ui {
         }
         LinearLayout wrap = column(a);
         wrap.setBackgroundColor(0x00000000);
-        wrap.setPaddingRelative(dp(a, 16), dp(a, 8), dp(a, 16), dp(a, 14));
+        wrap.setPaddingRelative(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 14));
         wrap.setClipToPadding(false);
         wrap.addView(bar, full());
         return wrap;

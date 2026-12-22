@@ -54,7 +54,6 @@ final class ZeroMotion {
                 .setStartDelay(delayMs)
                 .setDuration(290)
                 .setInterpolator(SMOOTH_OUT)
-                .withLayer()
                 .start();
     }
 
@@ -71,7 +70,6 @@ final class ZeroMotion {
                 .setStartDelay(delayMs)
                 .setDuration(360)
                 .setInterpolator(SPRING_POP)
-                .withLayer()
                 .start();
     }
 
@@ -87,7 +85,6 @@ final class ZeroMotion {
                 .translationY(0f)
                 .setDuration(210)
                 .setInterpolator(SMOOTH_OUT)
-                .withLayer()
                 .start();
     }
 }

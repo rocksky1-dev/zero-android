@@ -248,9 +248,11 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(MainActivity.this, 12));
             }
         });
-        ImageView face = ZeroAnim.mascotView(this, 34, ZeroAnim.IDLE);
+        ImageView face = new ImageView(this);
+        face.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        face.setImageResource(R.drawable.zero_logo_card);
         tile.setBackground(ZeroGlass.glassSurface(this, 12));
-        tile.addView(face, new FrameLayout.LayoutParams(dp(this, 34), dp(this, 34), Gravity.CENTER));
+        tile.addView(face, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         top.addView(tile, new LinearLayout.LayoutParams(dp(this, 38), dp(this, 38)));
         LinearLayout name = column(this);
         name.setPaddingRelative(dp(this, 12), 0, 0, 0);
@@ -367,7 +369,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             LinearLayout empty = column(this);
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPaddingRelative(dp(this, 32), dp(this, 64), dp(this, 32), 0);
-            ImageView emptyBot = ZeroAnim.mascotView(this, 108, ZeroAnim.IDLE);
+            ImageView emptyBot = ZeroAnim.mascotView(this, 132, ZeroAnim.IDLE);
             ZeroMotion.popIn(emptyBot, 40);
             empty.addView(emptyBot);
             TextView et = title(this, getString(R.string.main_empty_title), 17);
