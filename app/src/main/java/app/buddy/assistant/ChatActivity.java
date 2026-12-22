@@ -3,6 +3,7 @@ package app.buddy.assistant;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.Editable;
@@ -1674,7 +1675,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         final Dialog[] d = new Dialog[1];
         LinearLayout c = column(this);
         c.addView(title(this, "LM Studio & Local .gguf", 18));
-        TextView sub = text(this, "Use LM Studio on Wi-Fi, drop a .gguf from your phone, or download from Hugging Face", 12.5f, MUTED);
+        TextView sub = text(this, "Use LM Studio on Wi-Fi, drop a .gguf from your phone, or download from Hugging Face", 12, MUTED);
         sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 10));
         c.addView(sub);
 

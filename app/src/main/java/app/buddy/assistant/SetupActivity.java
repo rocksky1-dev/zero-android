@@ -2615,7 +2615,8 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
 
     /** Lets the user change their saved Gemini Live API key, model (gemini-live-1), and male voice anytime. */
     private void zeroLiveSettingsCard() {
-        LinearLayout card = card(this);
+        LinearLayout card = card();
+        card.setPaddingRelative(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 16));
         card.addView(sectionLabel(this, "Zero Live Mode (Gemini)"));
         String key = Prefs.zeroLiveApiKey(this);
         String model = Prefs.zeroLiveModel(this);
@@ -2627,6 +2628,6 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         Button btn = button(this, key.isEmpty() ? "Set up Zero Live Mode" : "Edit API Key & Voice", true);
         btn.setOnClickListener(v -> startActivity(new android.content.Intent(this, ZeroLiveActivity.class).putExtra("open_setup", true)));
         card.addView(btn, full());
-        body.addView(card, topGap(12));
+        addCard(card);
     }
 }
