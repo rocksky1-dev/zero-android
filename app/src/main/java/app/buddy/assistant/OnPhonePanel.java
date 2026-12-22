@@ -25,6 +25,8 @@ import static app.buddy.assistant.Ui.*;
  * that a row in Agents and models opens.
  */
 final class OnPhonePanel {
+    private long zeroLastBytes = 0, zeroLastMs = 0;
+    private String zeroSpeedText = "";
     /** The download in progress (one at a time), and how the last one of each model ended; outlive the screen. */
     static volatile String busy;
     private static final Map<String, String> failed = new java.util.concurrent.ConcurrentHashMap<>();
