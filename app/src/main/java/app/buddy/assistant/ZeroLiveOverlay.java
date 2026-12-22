@@ -52,7 +52,7 @@ final class ZeroLiveOverlay {
             }
             showing = true;
             wm = (WindowManager) svc.getSystemService(Context.WINDOW_SERVICE);
-            addGlow(svc);
+            // Border glow removed per user request (clean bottom pill only)
             addPill(svc, chipText, subtitle);
         });
     }
@@ -60,11 +60,35 @@ final class ZeroLiveOverlay {
     static void updateStep(String chipText, String subtitle) {
         main.post(() -> {
             if (chipView != null && chipText != null && !chipText.isEmpty()) {
-                chipView.setText("✓  " + chipText);
+                chipView.setText(chipText);
             }
             if (subView != null && subtitle != null && !subtitle.isEmpty()) {
                 subView.setText(subtitle);
             }
+        });
+    }
+
+
+    /** Dynamically extract the real installed app icon (WhatsApp, YouTube, etc.) into the chip. */
+    static void setAppIcon(Context c, String appName) {
+        if (c == null || appName == null || appName.trim().isEmpty()) return;
+        main.post(() -> {
+            if (chipView == null) return;
+            try {
+                android.content.pm.PackageManager pm = c.getPackageManager();
+                String low = appName.trim().toLowerCase(java.util.Locale.ROOT);
+                for (android.content.pm.ApplicationInfo ai : pm.getInstalledApplications(0)) {
+                    CharSequence lbl = pm.getApplicationLabel(ai);
+                    if (lbl != null && lbl.toString().toLowerCase(java.util.Locale.ROOT).contains(low)) {
+                        android.graphics.drawable.Drawable ic = pm.getApplicationIcon(ai);
+                        int sz = dp(c, 18);
+                        ic.setBounds(0, 0, sz, sz);
+                        chipView.setCompoundDrawables(ic, null, null, null);
+                        chipView.setCompoundDrawablePadding(dp(c, 7));
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {}
         });
     }
 
@@ -129,7 +153,7 @@ final class ZeroLiveOverlay {
 
             // Mini chip: "✓ Read screen • 1 FPS"
             chipView = new TextView(c);
-            chipView.setText("✓  " + (chipText == null || chipText.isEmpty() ? "Read screen • 1 FPS" : chipText));
+            chipView.setText(chipText == null || chipText.isEmpty() ? "Listening…" : chipText);
             chipView.setTextSize(12);
             chipView.setTextColor(Color.parseColor("#0B1636"));
             chipView.setTypeface(Ui.sans(c, 500));

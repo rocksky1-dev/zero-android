@@ -118,6 +118,10 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     @Override
     protected void onResume() {
         super.onResume();
+        if (!zeroA11yPrompted && BuddyService.get() == null) {
+            zeroA11yPrompted = true;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::showAccessibilityPopup, 380);
+        }
         if (isFinishing()) return;
         Prefs.setLeftChat(this, null); // the list is what the user sees now: Buddy's icon opens it next time (#133)
         AssistActivity.syncButtons(this); // (back from Android's settings, maybe with Buddy as the assistant now)
@@ -739,7 +743,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
             r.setOnClickListener(v -> {
                 d[0].dismiss();
-                startActivity(new Intent(this, AddConnectionActivity.class));
+                pickOwnApiChat();
             });
             c.addView(r, full());
         }
@@ -857,5 +861,99 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         renderQueued = false;
         hub.select(ses);
         startActivity(new Intent(this, ChatActivity.class).putExtra("id", ses.id));
+    }
+
+    /** Opens a clean sheet listing configured Own API models so user can start a chat directly. */
+    private void pickOwnApiChat() {
+        Providers.refresh(this);
+        java.util.List<Providers.P> apiProviders = new java.util.ArrayList<>();
+        for (Providers.P p : Providers.all()) {
+            if (p.off || p.name == null) continue;
+            if (p.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio")) continue;
+            apiProviders.add(p);
+        }
+        if (apiProviders.isEmpty()) {
+            startActivity(new Intent(this, AddConnectionActivity.class));
+            return;
+        }
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "Own API Models", 18));
+        TextView sub = text(this, "Tap any model to start a new chat directly", 13, MUTED);
+        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 10));
+        c.addView(sub);
+
+        int count = 0;
+        java.util.List<String[]> opts = Models.options("opencode", true);
+        for (Providers.P p : apiProviders) {
+            boolean headerShown = false;
+            for (String[] o : opts) {
+                if (o[0] != null && o[0].startsWith(p.id + "/")) {
+                    if (!headerShown) {
+                        c.addView(sectionLabel(this, p.name));
+                        headerShown = true;
+                    }
+                    count++;
+                    final String modelId = o[0];
+                    LinearLayout row = row(this);
+                    row.setPadding(dp(this, 12), dp(this, 11), dp(this, 12), dp(this, 11));
+                    row.setBackgroundResource(ripple(this, false));
+                    row.addView(text(this, o[1], 14, TEXT), weight1());
+                    row.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 18));
+                    row.setOnClickListener(v -> {
+                        d[0].dismiss();
+                        Sessions.Session s = hub.create("opencode", true, true);
+                        hub.setModel(s, modelId);
+                        startActivity(new Intent(this, ChatActivity.class).putExtra("id", s.id));
+                    });
+                    c.addView(row, full());
+                }
+            }
+        }
+        if (count == 0) {
+            c.addView(text(this, "Fetching models… tap again in a second or manage your API key below.", 13, MUTED));
+        }
+        Button manage = button(this, "Add / Manage API Keys", false);
+        manage.setOnClickListener(v -> {
+            d[0].dismiss();
+            startActivity(new Intent(this, AddConnectionActivity.class));
+        });
+        LinearLayout.LayoutParams mp = full();
+        mp.topMargin = dp(this, 12);
+        c.addView(manage, mp);
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
+    }
+
+    private static boolean zeroA11yPrompted;
+
+    /** Instant popup when Accessibility is OFF, redirecting straight to Android Accessibility settings. */
+    private void showAccessibilityPopup() {
+        if (isFinishing() || BuddyService.get() != null) return;
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "Turn on Accessibility", 19));
+        TextView msg = text(this, "Zero needs Accessibility enabled to tap, scroll, read screens, and show the smooth AI cursor.", 13, MUTED);
+        msg.setPaddingRelative(0, dp(this, 6), 0, dp(this, 16));
+        c.addView(msg);
+
+        Button turnOn = button(this, "Turn On in Settings", true);
+        turnOn.setOnClickListener(v -> {
+            d[0].dismiss();
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable ignored) {}
+        });
+        c.addView(turnOn, full());
+
+        Button later = button(this, "Later", false);
+        later.setOnClickListener(v -> d[0].dismiss());
+        LinearLayout.LayoutParams lp = full();
+        lp.topMargin = dp(this, 8);
+        c.addView(later, lp);
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
     }
 }

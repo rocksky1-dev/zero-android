@@ -179,6 +179,7 @@ final class Bubble implements ChatHub.Listener {
         applyCollapsedParams();
         createArcs();
         createDismissTarget();
+        root.setVisibility(View.GONE);
         wm.addView(root, lp);
         createThumb();
         hub = ChatHub.get(svc);
@@ -1190,7 +1191,7 @@ final class Bubble implements ChatHub.Listener {
         if (call != null && call != sessions.current && pendingConfirm == null) hub.select(call); // asks for an OK)
         expanded = true;
         svc.marks().setPanelOpen(true);
-        root.setVisibility(View.VISIBLE);
+        root.setVisibility(View.GONE); // Disabled floating robot popup per user request; bottom pill handles status
         badge.setVisibility(View.GONE);
         // the panel's parts as they are now (folded, they aren't painted: some read files), its line's clock too
         refreshStatus();

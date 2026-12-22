@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 final class Tools {
     private static final int MAX_NODES = 350;
     /** Screenshots are scaled so their shorter side is at most this, the same in portrait and landscape. */
-    private static final int SCREENSHOT_SHORT_SIDE = 720;
+    private static final int SCREENSHOT_SHORT_SIDE = 1080;
 
     private final BuddyService svc;
     private final Object lock = new Object();
@@ -3115,6 +3115,7 @@ final class Tools {
                     .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs)).build();
             if (svc.paused()) return false; // the user took the phone since this call began
             svc.autoPauser().ownGesture(durationMs); // Buddy's own touch: not the user taking the phone
+            ZeroCursor.animate(svc, path.points, durationMs);
             boolean dispatched = svc.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
                 @Override
                 public void onCompleted(GestureDescription d) {
@@ -3701,7 +3702,7 @@ final class Tools {
                 ? Bitmap.createScaledBitmap(full, Math.round(full.getWidth() * scale), Math.round(full.getHeight() * scale), true)
                 : full;
         ByteArrayOutputStream jpg = new ByteArrayOutputStream();
-        small.compress(Bitmap.CompressFormat.JPEG, 70, jpg);
+        small.compress(Bitmap.CompressFormat.JPEG, 85, jpg);
         String note = String.format(Locale.ROOT,
                 "Screenshot %dx%d (screen is %dx%d). To tap something you see, multiply image coordinates by %.3f.",
                 small.getWidth(), small.getHeight(), full.getWidth(), full.getHeight(), 1f / scale);

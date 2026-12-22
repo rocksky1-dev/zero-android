@@ -50,7 +50,7 @@ final class ZeroEdgeOverlay {
         main.post(() -> {
             if (!showing) {
                 showing = true;
-                addGlowWindow();
+                // Border glow removed per user preference (keep sleek bottom pill only)
                 addPillWindow();
             }
             if (pillSub != null && stepText != null && !stepText.trim().isEmpty()) {

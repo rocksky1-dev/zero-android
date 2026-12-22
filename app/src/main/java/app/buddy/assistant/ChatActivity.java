@@ -1656,7 +1656,9 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
             zeroAskChip.setText(allowAll ? "● Allow all" : "Ask first");
             zeroAskChip.setTextColor(allowAll ? 0xFFD97706 : (DARK ? 0xFFF1F5F9 : 0xFF0B1636));
         }
-        boolean isOwnApi = Providers.of(Models.effective(ses)) != null;
+        String effM = Models.effective(ses);
+        boolean isOwnApi = Providers.of(effM) != null
+                || (ses.model != null && ses.model.contains("/") && !ses.model.startsWith("opencode/"));
         if (isOwnApi) {
             zeroModeChip.setVisibility(View.GONE);
             zeroEffortChip.setVisibility(View.GONE);
@@ -5135,8 +5137,15 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
 
     /** A photo thumbnail (rounded) or a file chip; tapping opens it in another app. */
     private View attachmentView(final String id, boolean inThread) {
-        return inThread ? Attachments.view(this, id, true, 180, 240, 18, () -> openAttachment(id))
-                : Attachments.view(this, id, false, 64, 64, 14, () -> openAttachment(id));
+        if (inThread) {
+            java.io.File af = Attachments.file(this, id);
+            if (af != null && af.exists()) {
+                View card = ZeroMediaCard.build(this, af, () -> openAttachment(id));
+                if (card != null) return card;
+            }
+            return Attachments.view(this, id, true, 180, 240, 18, () -> openAttachment(id));
+        }
+        return Attachments.view(this, id, false, 64, 64, 14, () -> openAttachment(id));
     }
 
     /**

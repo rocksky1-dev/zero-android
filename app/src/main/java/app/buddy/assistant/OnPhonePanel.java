@@ -296,7 +296,14 @@ final class OnPhonePanel {
         names.addView(name);
         String status = null;
         if (going) {
-            status = OnPhone.backendReady(a, m) ? a.getString(R.string.onphone_downloading, pct(OnPhone.progress(a, m), m.size))
+            long _cur = OnPhone.progress(a, m);
+            long _now = System.currentTimeMillis();
+            if (zeroLastMs > 0 && _now - zeroLastMs >= 400 && _cur >= zeroLastBytes) {
+                double _spd = (_cur - zeroLastBytes) / ((_now - zeroLastMs) / 1000.0);
+                zeroSpeedText = _spd > 1024 ? String.format(java.util.Locale.ROOT, " • %s/s", Formatter.formatShortFileSize(a, (long) _spd)) : "";
+                zeroLastBytes = _cur; zeroLastMs = _now;
+            } else if (zeroLastMs == 0) { zeroLastBytes = _cur; zeroLastMs = _now; }
+            status = OnPhone.backendReady(a, m) ? (a.getString(R.string.onphone_downloading, pct(_cur, m.size)) + " • " + Formatter.formatShortFileSize(a, _cur) + " / " + Formatter.formatShortFileSize(a, m.size) + zeroSpeedText)
                     : a.getString(R.string.onphone_engine_downloading, pct(OnPhone.engineProgress(a), OnPhone.engineSize()));
         } else if (have) {
             status = a.getString(R.string.onphone_downloaded);

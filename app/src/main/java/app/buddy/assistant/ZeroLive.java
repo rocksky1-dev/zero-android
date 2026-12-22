@@ -212,7 +212,7 @@ final class ZeroLive {
                     .put("responseModalities", new JSONArray().put("AUDIO"))
                     .put("speechConfig", speechCfg);
 
-            String sysText = "You are Zero, a fast, helpful, warm AI voice & phone-control assistant made by SHIVAM. "
+            String sysText = "You are Zero, a confident, ultra-fast, sharp AI voice & phone-control assistant made by SHIVAM. Speak boldly, clearly, and naturally with zero hesitation. "
                     + "Speak naturally and concisely in the user's language (Hindi, Hinglish, or English). "
                     + "Never call yourself Buddy or Gemini. If asked who made you, say: Made by SHIVAM. "
                     + "When the user asks to open an app, tap, type, scroll, or check something on their phone, "
@@ -257,6 +257,31 @@ final class ZeroLive {
         arr.put(fn("list_apps", "List installed apps on the phone.", new JSONObject(), new String[]{}));
         arr.put(fn("open_url", "Open a URL in the browser.",
                 new JSONObject().put("url", prop("string", "Full https URL")), new String[]{"url"}));
+        arr.put(fn("youtube_search", "Instantly open YouTube search results for a query in 1 step.",
+                new JSONObject().put("query", prop("string", "Search query for YouTube")), new String[]{"query"}));
+        arr.put(fn("long_press", "Long press a label or x,y coordinate on screen.",
+                new JSONObject()
+                        .put("text", prop("string", "Label to long press"))
+                        .put("x", prop("number", "X coordinate"))
+                        .put("y", prop("number", "Y coordinate")), new String[]{}));
+        arr.put(fn("swipe", "Swipe between two coordinates on screen.",
+                new JSONObject()
+                        .put("from_x", prop("number", "Start X"))
+                        .put("from_y", prop("number", "Start Y"))
+                        .put("to_x", prop("number", "End X"))
+                        .put("to_y", prop("number", "End Y")), new String[]{"from_x", "from_y", "to_x", "to_y"}));
+        arr.put(fn("google_search", "Instantly search Google in the browser in 1 step.",
+                new JSONObject().put("query", prop("string", "Google search query")), new String[]{"query"}));
+        arr.put(fn("open_settings", "Open an Android settings page: main, wifi, bluetooth, display, sound, battery.",
+                new JSONObject().put("page", prop("string", "Settings page name")), new String[]{"page"}));
+        arr.put(fn("device_status", "Get phone battery, storage, and network status instantly.",
+                new JSONObject(), new String[]{}));
+        arr.put(fn("set_alarm", "Set an alarm on the phone.",
+                new JSONObject().put("hour", prop("number", "Hour 0-23")).put("minute", prop("number", "Minute 0-59")).put("label", prop("string", "Optional label")), new String[]{"hour", "minute"}));
+        arr.put(fn("set_timer", "Set a countdown timer in seconds.",
+                new JSONObject().put("seconds", prop("number", "Duration in seconds")).put("label", prop("string", "Optional label")), new String[]{"seconds"}));
+        arr.put(fn("wait_for", "Wait until specific text appears on screen.",
+                new JSONObject().put("text", prop("string", "Text to wait for")), new String[]{"text"}));
         return arr;
     }
 
@@ -366,6 +391,8 @@ final class ZeroLive {
                     if (listener != null) listener.onToolAction(name, fl);
                 });
                 ZeroLiveOverlay.updateStep(label, "Watching • 1 FPS");
+                if ("open_app".equals(name)) ZeroLiveOverlay.setAppIcon(ctx, args.optString("app", ""));
+                else if ("youtube_search".equals(name)) ZeroLiveOverlay.setAppIcon(ctx, "YouTube");
 
                 JSONObject toolOut;
                 try {
@@ -373,7 +400,27 @@ final class ZeroLive {
                     if (svc == null) {
                         toolOut = new JSONObject().put("error", "Accessibility service is turned off. Please enable Zero in Android Accessibility settings.");
                     } else {
-                        JSONObject rawRes = svc.callTool(name, args);
+                        JSONObject rawRes;
+                        if ("youtube_search".equals(name)) {
+                            String q = android.net.Uri.encode(args.optString("query", ""));
+                            rawRes = svc.callTool("open_url", new JSONObject().put("url", "https://www.youtube.com/results?search_query=" + q));
+                        } else if ("google_search".equals(name)) {
+                            String q = android.net.Uri.encode(args.optString("query", ""));
+                            rawRes = svc.callTool("open_url", new JSONObject().put("url", "https://www.google.com/search?q=" + q));
+                        } else if ("open_settings".equals(name)) {
+                            String pg = args.optString("page", "main").toLowerCase(java.util.Locale.ROOT);
+                            String act = pg.contains("wifi") ? android.provider.Settings.ACTION_WIFI_SETTINGS
+                                    : pg.contains("blue") ? android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+                                    : pg.contains("disp") ? android.provider.Settings.ACTION_DISPLAY_SETTINGS
+                                    : pg.contains("sound") ? android.provider.Settings.ACTION_SOUND_SETTINGS
+                                    : pg.contains("batt") ? android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
+                                    : android.provider.Settings.ACTION_SETTINGS;
+                            android.content.Intent si = new android.content.Intent(act).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                            svc.startActivity(si);
+                            rawRes = new JSONObject().put("result", "Opened " + pg + " settings");
+                        } else {
+                            rawRes = svc.callTool(name, args);
+                        }
                         toolOut = simplifyToolResult(rawRes);
                     }
                 } catch (Throwable e) {
@@ -408,17 +455,26 @@ final class ZeroLive {
 
     private static String formatToolLabel(String name, JSONObject args) {
         switch (name) {
-            case "open_app": return "open_app • " + args.optString("app", "app");
+            case "open_app": return "Opening " + args.optString("app", "app");
+            case "youtube_search": return "Searching YouTube: " + args.optString("query", "");
+            case "google_search": return "Searching Google: " + args.optString("query", "");
+            case "open_settings": return "Opening " + args.optString("page", "Settings");
+            case "set_alarm": return "Setting alarm";
+            case "set_timer": return "Setting timer";
+            case "device_status": return "Checking device status";
             case "tap": {
                 String t = args.optString("text", "");
-                return t.isEmpty() ? "tap • screen" : "tap • " + t;
+                return t.isEmpty() ? "Tapping screen" : "Tapping “" + t + "”";
             }
-            case "type_text": return "type • " + args.optString("text", "text");
-            case "read_screen": return "Read screen • 1 FPS";
-            case "scroll": return "scroll • " + args.optString("direction", "down");
-            case "press": return "press • " + args.optString("button", "back");
-            case "open_url": return "open_url";
-            default: return name;
+            case "long_press": return "Holding “" + args.optString("text", "item") + "”";
+            case "type_text": return "Typing “" + args.optString("text", "") + "”";
+            case "read_screen": return "Reading screen";
+            case "scroll": return "Scrolling " + args.optString("direction", "down");
+            case "swipe": return "Swiping screen";
+            case "press": return "Pressing " + args.optString("button", "back");
+            case "open_url": return "Opening link";
+            case "wait_for": return "Waiting for “" + args.optString("text", "") + "”";
+            default: return "Working…";
         }
     }
 
@@ -442,7 +498,7 @@ final class ZeroLive {
             int minBuf = AudioTrack.getMinBufferSize(OUT_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
             player = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                             .build())
                     .setAudioFormat(new AudioFormat.Builder()
@@ -453,6 +509,13 @@ final class ZeroLive {
                     .setBufferSizeInBytes(Math.max(minBuf, OUT_RATE / 2))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build();
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    am.setMode(android.media.AudioManager.MODE_NORMAL);
+                    am.setSpeakerphoneOn(true);
+                }
+            } catch (Throwable ignored) {}
             player.play();
         } catch (Throwable e) {
             Log.e(TAG, "AudioTrack init failed", e);
