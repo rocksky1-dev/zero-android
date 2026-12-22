@@ -1,0 +1,67 @@
+name: Build Zero APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true # proot and libandroid-shmem (third_party/)
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      # proot, talloc, libandroid-shmem, the pty helper and the speech helper, from source with a fixed NDK
+      - name: Build native libraries
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" native/build.sh
+        env:
+          NDK_VERSION: 27.2.12479018
+
+      # Buddy's own engine, which runs Qwen4: in the GitHub APK only
+      - name: Build the Buddy Engine
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" tools/engine_for_gradle.sh
+
+      - name: Assemble debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Collect APK as Zero.apk
+        run: |
+          mkdir -p dist
+          apk=app/build/outputs/apk/github/debug/app-github-debug.apk
+          ls -l "$apk"
+          cp "$apk" dist/Zero.apk
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Zero.apk
+          path: dist/Zero.apk
+
+      # rolling "latest" release so https://github.com/rocksky1-dev/zero-android/releases/latest/download/Zero.apk always works
+      - name: Publish latest release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest --title "Zero APK (latest debug build)" --notes "Latest debug build from main"
+          fi
+          gh release upload latest dist/Zero.apk --clobber
+          gh release edit latest --title "Zero APK (latest debug build)" \
+            --notes "Debug build of \`${GITHUB_SHA}\` from \`${GITHUB_REF_NAME}\`." >/dev/null
