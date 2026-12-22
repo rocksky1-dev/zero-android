@@ -64,4 +64,12 @@ public class OnPhoneActivity extends Screen {
         super.onPause();
         panel.pause();
     }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ZeroLocalModels.REQ_GGUF && resultCode == RESULT_OK && data != null) {
+            ZeroLocalModels.handlePickedFile(this, data.getData(), () -> panel.resume());
+        }
+    }
 }

@@ -169,6 +169,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     private TextView hint;
     /** Looping transparent mascot animation bar shown above composer while Zero is active. */
     private ZeroAnim.ActivityBar zeroActivity;
+    private LinearLayout zeroModeStrip;
+    private TextView zeroModeChip, zeroAskChip, zeroEffortChip, zeroAutoChip;
     private ImageView heroBot;
     private Button mic;
     private LinearLayout pill;
@@ -671,6 +673,12 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         zap.bottomMargin = dp(this, 6);
         zap.topMargin = dp(this, 2);
         root.addView(zeroActivity.view, zap);
+        zeroModeStrip = buildZeroModeStrip();
+        LinearLayout.LayoutParams msp = full();
+        msp.leftMargin = msp.rightMargin = dp(this, 12);
+        msp.bottomMargin = dp(this, 6);
+        msp.topMargin = dp(this, 2);
+        root.addView(zeroModeStrip, msp);
         root.addView(pill, pp);
         voiceBar = new VoiceBar(this, new VoiceBar.Actions() {
             @Override
@@ -985,7 +993,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         Account.HERMES.warm(this, ses.backend); // (it takes a while to start)
         CodexLive.addUi(liveUi);
         boolean canLive = CodexLive.available(this, ses);
-        live.setVisibility(canLive && !manualMic.active() ? View.VISIBLE : View.GONE); // (not while the mic records)
+        live.setVisibility(!manualMic.active() ? View.VISIBLE : View.GONE); // (not while the mic records)
         if (canLive && !Prefs.liveHintShown(this)) { // once: the first chat opened with live voice
             Prefs.setLiveHintShown(this);
             liveHint.setVisibility(View.VISIBLE);
@@ -1551,8 +1559,127 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         d[0].show();
     }
 
+    /** Compact pill strip above chat input: Build/Plan + Ask first + Effort (OpenCode) OR Direct • Auto (Own API). */
+    private LinearLayout buildZeroModeStrip() {
+        LinearLayout strip = row(this);
+        strip.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        strip.setPaddingRelative(dp(this, 2), dp(this, 2), dp(this, 2), dp(this, 2));
+
+        zeroModeChip = makeModePill("Build", 0xFF10B981);
+        zeroModeChip.setOnClickListener(v -> {
+            String next = "build".equals(Prefs.opencodeMode(this)) ? "plan" : "build";
+            Prefs.setOpencodeMode(this, next);
+            updateZeroModeStrip();
+            Toast.makeText(this, "plan".equals(next) ? "OpenCode: Plan mode" : "OpenCode: Build mode", Toast.LENGTH_SHORT).show();
+        });
+        LinearLayout.LayoutParams mp = wrap();
+        mp.setMarginEnd(dp(this, 6));
+        strip.addView(zeroModeChip, mp);
+
+        zeroAskChip = makeModePill("Ask first", 0xFF38BDF8);
+        zeroAskChip.setOnClickListener(v -> quickApprovalsSheet());
+        LinearLayout.LayoutParams ap = wrap();
+        ap.setMarginEnd(dp(this, 6));
+        strip.addView(zeroAskChip, ap);
+
+        zeroEffortChip = makeModePill("Effort · Default", 0xFF8B5CF6);
+        zeroEffortChip.setOnClickListener(v -> cycleZeroEffort());
+        LinearLayout.LayoutParams ep = wrap();
+        ep.setMarginEnd(dp(this, 6));
+        strip.addView(zeroEffortChip, ep);
+
+        zeroAutoChip = makeModePill("⚡ Direct · Auto", 0xFF1A7CFF);
+        zeroAutoChip.setOnClickListener(v -> chooseModelSource());
+        strip.addView(zeroAutoChip, wrap());
+
+        updateZeroModeStrip();
+        return strip;
+    }
+
+    private TextView makeModePill(String label, int dotColor) {
+        TextView tv = text(this, label, 12, DARK ? 0xFFF1F5F9 : 0xFF0B1636);
+        tv.setTypeface(sans(this, 600));
+        tv.setPaddingRelative(dp(this, 12), dp(this, 6), dp(this, 12), dp(this, 6));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(DARK ? 0xFF0C1A2B : 0xEEF4F8FF);
+        bg.setCornerRadius(dp(this, 99));
+        bg.setStroke(dp(this, 1), DARK ? 0xFF1E3A5F : dotColor & 0x66FFFFFF | (dotColor & 0x00FFFFFF));
+        tv.setBackground(bg);
+        tv.setSingleLine(true);
+        return tv;
+    }
+
+
+    /** Clean 2-option selector when tapping "Ask first" pill: Ask first vs Allow all. */
+    private void quickApprovalsSheet() {
+        final Dialog[] d = new Dialog[1];
+        LinearLayout c = column(this);
+        c.addView(title(this, "Execution Mode", 18));
+        TextView sub = text(this, "Choose whether Zero asks before actions or runs autonomously", 13, MUTED);
+        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 12));
+        c.addView(sub);
+
+        boolean allowAll = "routine".equals(ses.approvals);
+        c.addView(sourceCard("Ask first", "Asks you before risky actions, sending, deleting & payments", !allowAll, () -> {
+            d[0].dismiss();
+            hub.setApprovals(ses, "");
+            updateZeroModeStrip();
+            refresh();
+        }), full());
+
+        c.addView(sourceCard("Allow all", "Executes actions & commands automatically without asking", allowAll, () -> {
+            d[0].dismiss();
+            hub.setApprovals(ses, "routine");
+            updateZeroModeStrip();
+            refresh();
+        }), full());
+
+        d[0] = bottomSheet(this, c);
+        d[0].show();
+    }
+
+    private void cycleZeroEffort() {
+        String cur = ses.effort == null ? "" : ses.effort;
+        String next;
+        if (cur.isEmpty()) next = "low";
+        else if ("low".equals(cur)) next = "medium";
+        else if ("medium".equals(cur)) next = "high";
+        else next = "";
+        hub.setEffort(ses, next);
+        updateZeroModeStrip();
+    }
+
+    private void updateZeroModeStrip() {
+        if (zeroModeStrip == null || ses == null) return;
+        if (zeroAskChip != null) {
+            boolean allowAll = "routine".equals(ses.approvals);
+            zeroAskChip.setText(allowAll ? "● Allow all" : "Ask first");
+            zeroAskChip.setTextColor(allowAll ? 0xFFD97706 : (DARK ? 0xFFF1F5F9 : 0xFF0B1636));
+        }
+        boolean isOwnApi = Providers.of(Models.effective(ses)) != null;
+        if (isOwnApi) {
+            zeroModeChip.setVisibility(View.GONE);
+            zeroEffortChip.setVisibility(View.GONE);
+            String via = Models.via(ses);
+            zeroAutoChip.setText("⚡ " + (via == null ? "Direct" : via) + " · Auto");
+            zeroAutoChip.setVisibility(View.VISIBLE);
+        } else {
+            boolean plan = "plan".equals(Prefs.opencodeMode(this));
+            zeroModeChip.setText(plan ? "● Plan" : "● Build");
+            zeroModeChip.setTextColor(plan ? 0xFF2563EB : 0xFF059669);
+            zeroModeChip.setVisibility(View.VISIBLE);
+
+            String eff = ses.effort == null || ses.effort.isEmpty() ? "Default"
+                    : ses.effort.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + ses.effort.substring(1);
+            zeroEffortChip.setText("Effort · " + eff);
+            zeroEffortChip.setVisibility(View.VISIBLE);
+            zeroAutoChip.setVisibility(View.GONE);
+        }
+    }
+
     /** Clean 3-option model source selector: OpenCode, Own API Model, LM Studio (with • Selected badge). */
     private void chooseModelSource() {
+        Providers.refresh(this);
         final Dialog[] d = new Dialog[1];
         LinearLayout c = column(this);
         c.addView(title(this, "Choose Model Source", 18));

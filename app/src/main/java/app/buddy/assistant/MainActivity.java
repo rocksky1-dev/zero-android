@@ -739,7 +739,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
             r.setOnClickListener(v -> {
                 d[0].dismiss();
-                startActivity(new Intent(this, ConnectionActivity.class));
+                startActivity(new Intent(this, AddConnectionActivity.class));
             });
             c.addView(r, full());
         }

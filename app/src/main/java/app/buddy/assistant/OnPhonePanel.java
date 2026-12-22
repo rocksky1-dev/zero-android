@@ -178,8 +178,71 @@ final class OnPhonePanel {
             if (shown) main.postDelayed(live, 1000);
         }
 
+        // Custom local .gguf import & Hugging Face downloader card
+        {
+            LinearLayout customCard = column(a);
+            customCard.setPadding(dp(a, 14), dp(a, 14), dp(a, 14), dp(a, 14));
+            android.graphics.drawable.GradientDrawable ccBg = new android.graphics.drawable.GradientDrawable();
+            ccBg.setColor(CARD);
+            ccBg.setCornerRadius(dp(a, 18));
+            ccBg.setStroke(dp(a, 1), 0xFFDCE6FF);
+            customCard.setBackground(ccBg);
+
+            customCard.addView(title(a, "Own .gguf Model (Offline)", 15));
+            TextView cs = text(a, "Import a .gguf file from your phone or download directly from Hugging Face", 12, MUTED);
+            cs.setPaddingRelative(0, dp(a, 2), 0, dp(a, 10));
+            customCard.addView(cs);
+
+            LinearLayout actRow = row(a);
+            Button dropBtn = button(a, "Drop / Pick .gguf", true);
+            dropBtn.setOnClickListener(v -> ZeroLocalModels.openFilePicker(a));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            dlp.setMarginEnd(dp(a, 8));
+            actRow.addView(dropBtn, dlp);
+
+            Button hfBtn = button(a, "Hugging Face ↓", true);
+            hfBtn.setOnClickListener(v -> ZeroLocalModels.showHfDownloadDialog(a, this::build));
+            actRow.addView(hfBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            customCard.addView(actRow, full());
+
+            java.util.List<java.io.File> savedGguf = ZeroLocalModels.listModels(a);
+            for (final java.io.File gf : savedGguf) {
+                LinearLayout fr = row(a);
+                fr.setGravity(Gravity.CENTER_VERTICAL);
+                fr.setPadding(dp(a, 10), dp(a, 8), dp(a, 10), dp(a, 8));
+                android.graphics.drawable.GradientDrawable fbg = new android.graphics.drawable.GradientDrawable();
+                fbg.setColor(0xFFF2F6FF);
+                fbg.setCornerRadius(dp(a, 12));
+                fr.setBackground(fbg);
+
+                LinearLayout tx = column(a);
+                TextView fn = text(a, gf.getName(), 13, TEXT);
+                fn.setTypeface(sans(a, 600));
+                tx.addView(fn);
+                tx.addView(text(a, ZeroLocalModels.formatBytes(gf.length()) + " • Tap to copy llama-server cmd", 11, MUTED));
+                fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                TextView del = text(a, "✕", 14, 0xFFE11D48);
+                del.setPadding(dp(a, 10), dp(a, 6), dp(a, 6), dp(a, 6));
+                del.setOnClickListener(v -> {
+                    gf.delete();
+                    build();
+                });
+                fr.addView(del);
+                fr.setOnClickListener(v -> ZeroLocalModels.copyRunCommand(a, gf));
+
+                LinearLayout.LayoutParams frp = full();
+                frp.topMargin = dp(a, 8);
+                customCard.addView(fr, frp);
+            }
+
+            LinearLayout.LayoutParams ccp = full();
+            ccp.bottomMargin = dp(a, 12);
+            body.addView(customCard, ccp);
+        }
+
         body.addView(header(a.getString(R.string.onphone_models), a.getString(R.string.onphone_free_space,
-                Formatter.formatShortFileSize(a, Linux.root(a).getUsableSpace()))), full());
+                Formatter.formatShortFileSize(a, Math.max(Linux.root(a).getUsableSpace(), Storage.free(a))))), full());
         boolean first = true;
         for (OnPhone.Model m : OnPhone.MODELS) {
             if (!OnPhone.offered(a, m)) continue;
@@ -365,7 +428,7 @@ final class OnPhonePanel {
     private void start(OnPhone.Model m) {
         // (only what is still to come: a model in parts may have some of them already, as after a failed download)
         long need = Math.max(0, m.size - OnPhone.progress(a, m)) + (OnPhone.backendReady(a, m) ? 0 : 300L * 1024 * 1024);
-        long free = Linux.root(a).getUsableSpace();
+        long free = Math.max(Linux.root(a).getUsableSpace(), Storage.free(a));
         if (free < need + 500L * 1024 * 1024) {
             android.widget.Toast.makeText(a, a.getString(R.string.onphone_no_space, Formatter.formatShortFileSize(a, need),
                     Formatter.formatShortFileSize(a, free)), android.widget.Toast.LENGTH_LONG).show();

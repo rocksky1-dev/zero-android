@@ -386,6 +386,8 @@ final class Sessions {
         }
 
         String brainName() {
+            String via = Models.via(this);
+            if (via != null && !via.isEmpty()) return via;
             return Account.nameOf(backend);
         }
 
