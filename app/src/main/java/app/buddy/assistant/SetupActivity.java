@@ -106,7 +106,7 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
         AssistActivity.syncButtons(this); // (back from picking the assistant app in Android's settings)
         if (isFinishing()) return;
         Account.addListener(this);
-        if (GitHub.login == null && Linux.installed(this)) GitHub.refresh(this); // for the GitHub row, next time it's drawn
+        if (Linux.installed(this)) GitHub.prefetch(this); // pre-fetch gh + status silently in background
         RemoteSession.addListener(this);
         SshServer.addListener(this);
         CodexRemote.addListener(this);
@@ -280,6 +280,8 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
     private Object[][] pages() {
         return new Object[][]{
                 {"agents", R.drawable.ms_auto_awesome, R.string.settings_agents, R.string.settings_agents_sub},
+                {"github", R.drawable.ic_zero_github, R.string.settings_github, R.string.settings_github_sub},
+                {"skills", R.drawable.ic_zero_brain, R.string.settings_skills, R.string.settings_skills_sub},
                 {"bubble", R.drawable.ms_chat_bubble, R.string.settings_bubble, R.string.settings_bubble_sub},
                 {"voice", R.drawable.ms_mic, R.string.setup_voice, R.string.settings_voice_sub},
                 {"safety", R.drawable.ms_shield_person, R.string.settings_safety, R.string.settings_safety_sub},
@@ -325,14 +327,18 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
             LinearLayout t = column(this);
             t.setPaddingRelative(dp(this, 14), 0, dp(this, 8), 0);
             t.addView(title(this, getString((Integer) p[2]), 16));
-            TextView what = text(this, getString((Integer) p[3]), 13, MUTED);
+            TextView what = text(this, "github".equals(id) ? GitHub.statusSummary(this) : getString((Integer) p[3]), 13, MUTED);
             what.setMaxLines(2);
             what.setEllipsize(android.text.TextUtils.TruncateAt.END);
             what.setPaddingRelative(0, dp(this, 2), 0, 0);
             t.addView(what);
             r.addView(t, weight1());
             r.addView(icon(this, R.drawable.ms_chevron_right, MUTED, 22));
-            r.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class).putExtra("page", id)));
+            r.setOnClickListener(v -> {
+                if ("github".equals(id)) startActivity(new Intent(this, GitHubActivity.class));
+                else if ("skills".equals(id)) startActivity(new Intent(this, SkillsActivity.class));
+                else startActivity(new Intent(this, SetupActivity.class).putExtra("page", id));
+            });
             m.addView(r, full());
         }
         addCard(m);

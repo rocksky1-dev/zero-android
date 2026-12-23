@@ -1342,4 +1342,15 @@ final class Prefs {
     static void setOpencodeMode(Context c, String mode) {
         sp(c).edit().putString("opencode_mode", "plan".equals(mode) ? "plan" : "build").apply();
     }
+
+    /** Custom phone folder path bound to a chat via the Projects picker. */
+    static String zeroProjPath(Context c, String chatId) {
+        if (chatId == null || chatId.isEmpty()) return "";
+        return sp(c).getString("zero_proj_path_" + chatId, "");
+    }
+
+    static void setZeroProjPath(Context c, String chatId, String path) {
+        if (chatId == null || chatId.isEmpty()) return;
+        sp(c).edit().putString("zero_proj_path_" + chatId, path == null ? "" : path).apply();
+    }
 }

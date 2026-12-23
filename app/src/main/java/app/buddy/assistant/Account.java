@@ -371,37 +371,64 @@ final class Account {
         }
     }
 
-    /** Lightweight folder-size watcher to show live MB & speed while apk/npm downloads run inside proot. */
+    /**
+     * Real folder-delta watcher for apk/npm installs inside proot.
+     * Walks the full directory (no 6,000-file truncation bug!), computes exact bytes added
+     * since the step started, smooths speed with EMA, and never shows impossible ratios like
+     * "667 MB / ~100 MB".
+     */
     private Thread startDiskWatcher(java.util.concurrent.atomic.AtomicBoolean done, java.io.File watchRoot,
                                     int minPct, int maxPct, long expectedBytes, String stageLabel) {
         Thread t = new Thread(() -> {
-            long startSize = quickDirSize(watchRoot);
-            long lastSize = startSize;
+            long startSize = fullDirSize(watchRoot, done);
+            if (done.get()) return;
+            long lastDelta = 0L;
             long lastMs = System.currentTimeMillis();
-            long bps = 0;
+            double emaBps = 0.0;
             while (!done.get()) {
                 try {
-                    Thread.sleep(600);
+                    Thread.sleep(750);
                 } catch (InterruptedException e) {
                     return;
                 }
                 if (done.get()) return;
-                long cur = quickDirSize(watchRoot);
-                long delta = Math.max(0L, cur - startSize);
+                long cur = fullDirSize(watchRoot, done);
+                if (done.get()) return;
+                // Only ever move forward monotonically (ignore temp file deletions during unpacking)
+                long delta = Math.max(lastDelta, Math.max(0L, cur - startSize));
                 long now = System.currentTimeMillis();
-                if (now - lastMs >= 500) {
-                    bps = (long) (Math.max(0L, cur - lastSize) * 1000.0 / Math.max(1L, now - lastMs));
-                    lastSize = cur;
+                long dt = now - lastMs;
+                if (dt >= 600) {
+                    double instant = Math.max(0L, delta - lastDelta) * 1000.0 / Math.max(1L, dt);
+                    emaBps = emaBps <= 0.0 ? instant : (emaBps * 0.6 + instant * 0.4);
+                    lastDelta = delta;
                     lastMs = now;
                 }
-                int pct = expectedBytes > 0
-                        ? minPct + (int) Math.min(maxPct - minPct, (delta * (maxPct - minPct)) / expectedBytes)
-                        : minPct;
+                int pct;
+                if (expectedBytes > 0) {
+                    if (delta <= expectedBytes) {
+                        pct = minPct + (int) ((delta * (long) (maxPct - minPct)) / expectedBytes);
+                    } else {
+                        pct = maxPct;
+                    }
+                } else {
+                    pct = minPct;
+                }
                 Context a = app;
-                String dStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, delta) : (delta / (1024 * 1024)) + " MB";
-                String tStr = a != null && expectedBytes > 0 ? " / ~" + android.text.format.Formatter.formatShortFileSize(a, expectedBytes) : "";
-                String sStr = a != null && bps > 1024 ? " • " + android.text.format.Formatter.formatShortFileSize(a, bps) + "/s" : "";
-                setProgress(pct, stageLabel + " • " + dStr + tStr + sStr);
+                String dStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, delta)
+                        : (delta / (1024 * 1024)) + " MB";
+                long bps = (long) emaBps;
+                String sStr = a != null && bps > 2048
+                        ? " • " + android.text.format.Formatter.formatShortFileSize(a, bps) + "/s" : "";
+                String info;
+                if (expectedBytes > 0 && delta <= expectedBytes) {
+                    String tStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, expectedBytes)
+                            : (expectedBytes / (1024 * 1024)) + " MB";
+                    info = stageLabel + " • " + dStr + " / ~" + tStr + sStr;
+                } else {
+                    info = stageLabel + " • " + dStr + " installed" + sStr;
+                }
+                setProgress(pct, info);
             }
         }, "zero-install-watch");
         t.setDaemon(true);
@@ -409,18 +436,17 @@ final class Account {
         return t;
     }
 
-    private static long quickDirSize(java.io.File dir) {
+    private static long fullDirSize(java.io.File dir, java.util.concurrent.atomic.AtomicBoolean done) {
         if (dir == null || !dir.exists()) return 0;
         long total = 0;
         java.util.ArrayDeque<java.io.File> stack = new java.util.ArrayDeque<>();
         stack.push(dir);
-        int seen = 0;
-        while (!stack.isEmpty() && seen < 6000) {
+        while (!stack.isEmpty()) {
+            if (done != null && done.get()) return total;
             java.io.File f = stack.pop();
-            seen++;
             if (f.isFile()) {
                 total += f.length();
-            } else {
+            } else if (f.isDirectory()) {
                 java.io.File[] kids = f.listFiles();
                 if (kids != null) {
                     for (java.io.File k : kids) stack.push(k);
@@ -1021,7 +1047,7 @@ final class Account {
                                 + (agy() ? " util-linux-misc" : "") // script: Antigravity's sign-in needs a terminal
                                 + (vibe() ? " python3 zstd" : "") // Vibe's Python side, and zstd for the glibc it runs on
                                 + (hermes() ? " python3" : "")
-                                + " && echo TOOLS_OK", 1200);
+                                + " && rm -rf /var/cache/apk/* >/dev/null 2>&1 && echo TOOLS_OK", 1200);
                     } finally {
                         apkDone.set(true);
                     }
@@ -1094,7 +1120,7 @@ final class Account {
                     try {
                         // OpenCode 2 (npm @opencode/cli), always a fresh install (OC_REMOVE)
                         o = Linux.exec(app, OC_REMOVE + " npm install -g @opencode/cli >/tmp/npm.log 2>&1;"
-                                + " tail -5 /tmp/npm.log;" + OC_GLIBC + " opencode --version && echo AGENT_OK", 1800);
+                                + " rm -rf /root/.npm/_cacache /var/cache/apk/* /tmp/npm.log >/dev/null 2>&1;" + OC_GLIBC + " opencode --version && echo AGENT_OK", 1800);
                     } finally {
                         ocDone.set(true);
                     }

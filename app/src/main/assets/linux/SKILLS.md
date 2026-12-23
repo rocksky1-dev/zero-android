@@ -13,6 +13,49 @@
 
 ---
 
+## 0.5. REAL AI Image & Pro Logo Generation (STRICT — READ FIRST!)
+
+**NEVER** draw ugly flat blue circles with `PIL.ImageDraw.ellipse()` and **NEVER** use `ImageFont.load_default()` (tiny 10px bitmap text) for logos, icons, banners, or illustrations!
+
+### Option A — Real AI Image Generation (Flux / Diffusion) — **FIRST CHOICE for Logos, Art, Mascots, Wallpapers, 3D Icons**
+Use a real AI image generator directly via `curl` (no Pillow blobs!):
+
+```bash
+mkdir -p output
+PROMPT="sleek futuristic minimalist geometric logo for brand Zero, glowing electric cyan and royal blue 3D metallic glass ring symbolizing zero, dark obsidian studio background, crisp vector-inspired composition, dramatic rim lighting, ultra sharp, centered, Behance dribbble style, no gibberish text"
+ENC=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$PROMPT")
+curl -fsSL "https://image.pollinations.ai/prompt/${ENC}?width=1024&height=1024&model=flux&nologo=true&seed=$((RANDOM))" -o output/logo.png
+ls -lh output/logo.png
+file output/logo.png
+```
+- Always verify `output/logo.png` is a real PNG/JPEG (`> 40 KB`), NOT an HTML error page.
+- If the user has a Hugging Face / OpenAI / Stability / Gemini API key configured in env, prefer that API first.
+- If the user explicitly asks for exact text spelling in a logo, either (a) generate the clean icon mark with Flux **without text**, then composite crisp bold TTF typography below it (Option B), OR (b) build a clean layered **SVG** and rasterize it!
+
+### Option B — Studio Vector SVG → 2048×2048 PNG (Exact Typography, Geometric Brand Marks, Transparent Icons)
+When exact spelling, transparent backgrounds, or razor-sharp geometric brand marks are requested:
+1. Design a multi-layer **SVG** (`viewBox="0 0 1024 1024"`) with:
+   - Smooth `<linearGradient>` / `<radialGradient>` fills (rich depth, never flat `#007BFF` circle!)
+   - `<filter>` soft drop shadow / outer glow (`feGaussianBlur` + `feOffset`)
+   - Clean bold geometric typography (`font-size="140"`+, `font-weight="800"`, `letter-spacing="10"`)
+   - Balanced negative space and strong visual hierarchy
+2. Rasterize cleanly to **2048×2048 PNG** (`cairosvg` or `rsvg-convert` or `inkscape`):
+```bash
+# Install once if missing (quick & tiny)
+(command -v rsvg-convert >/dev/null || python3 -c "import cairosvg" 2>/dev/null) || apk add -q librsvg >/dev/null 2>&1
+if command -v rsvg-convert >/dev/null; then
+  rsvg-convert -w 2048 -h 2048 output/logo.svg -o output/logo.png
+else
+  python3 -c "import cairosvg; cairosvg.svg2png(url='output/logo.svg', write_to='output/logo.png', output_width=2048, output_height=2048)"
+fi
+```
+3. **Hard Bans (NEVER DO THESE)**:
+   - ❌ `ImageFont.load_default()` — strictly banned! Always use real bold `.ttf` (`DejaVuSans-Bold.ttf` / Google Fonts) at `>= 120px` on a `1024px+` canvas.
+   - ❌ Flat single-color circle + thin white ring + random bar — strictly banned!
+   - ❌ Delivering a tiny `< 15 KB` placeholder or unverified file.
+
+---
+
 ## 1. Motion Graphics & Video Generation (`PIL` + `numpy` + `ffmpeg`)
 
 ### Best Defaults

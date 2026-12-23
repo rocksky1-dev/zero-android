@@ -277,7 +277,7 @@ final class ZeroLocalModels {
         cancelBtn.setTextColor(Color.parseColor("#64748B"));
         cancelBtn.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 10));
         cancelBtn.setOnClickListener(v -> {
-            cancelReq.set(true);
+            cancelReq.set(true); ZeroModelDownloadService.cancel(a);
             d.dismiss();
         });
         btnRow.addView(cancelBtn);
@@ -395,7 +395,7 @@ final class ZeroLocalModels {
         cancelBtn.setTextColor(Color.parseColor("#64748B"));
         cancelBtn.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 10));
         cancelBtn.setOnClickListener(v -> {
-            cancelReq.set(true);
+            cancelReq.set(true); ZeroModelDownloadService.cancel(a);
             d.dismiss();
         });
         btnRow.addView(cancelBtn);
@@ -523,112 +523,67 @@ final class ZeroLocalModels {
         bar.setIndeterminate(true);
         bar.setProgress(0);
         bar.setVisibility(View.VISIBLE);
-        statsLabel.setText("Connecting to Hugging Face CDN…");
+        statsLabel.setText("Starting background download… (safe to close this dialog)");
         statsLabel.setVisibility(View.VISIBLE);
+        dlBtn.setText("Running in BG");
         dlBtn.setEnabled(false);
-        dlBtn.setAlpha(0.6f);
-        cancelReq.set(false);
+        dlBtn.setAlpha(0.7f);
         downloading.set(true);
+        cancelReq.set(false);
 
-        new Thread(() -> {
-            File part = new File(modelsDir(a), finalName + ".part");
-            File target = new File(modelsDir(a), finalName);
-            HttpURLConnection conn = null;
-            try {
-                conn = openWithRedirects(urlStr, "application/octet-stream,*/*");
-                String ctype = conn.getContentType();
-                String lowType = ctype == null ? "" : ctype.toLowerCase(Locale.ROOT);
-                // Reject HTML/JSON/text error pages immediately — NEVER save them as .gguf!
-                if (lowType.contains("text/html") || lowType.contains("text/plain") || lowType.contains("application/json")) {
-                    throw new IllegalStateException("Server returned " + ctype + " instead of a binary .gguf file. Check the link or repo permissions.");
-                }
-                long total = conn.getContentLengthLong();
-                if (total <= 0 && knownTotal > 0) total = knownTotal;
-                final long finalTotal = total;
-
-                long got = 0;
-                long lastBytes = 0;
-                long lastMs = System.currentTimeMillis();
-                double speed = 0;
-                byte[] magic = new byte[4];
-                int magicRead = 0;
-
-                try (InputStream in = conn.getInputStream();
-                     FileOutputStream fos = new FileOutputStream(part)) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) >= 0) {
-                        if (cancelReq.get()) throw new InterruptedException("Cancelled");
-                        if (magicRead < 4) {
-                            int need = Math.min(4 - magicRead, n);
-                            System.arraycopy(buf, 0, magic, magicRead, need);
-                            magicRead += need;
-                            if (magicRead == 4) {
-                                // Validate real GGUF magic header ('G','G','U','F')
-                                if (magic[0] != 'G' || magic[1] != 'G' || magic[2] != 'U' || magic[3] != 'F') {
-                                    throw new IllegalStateException("Downloaded data is not a valid GGUF binary (bad header). Check your link!");
-                                }
-                            }
-                        }
-                        fos.write(buf, 0, n);
-                        got += n;
-                        long now = System.currentTimeMillis();
-                        if (now - lastMs >= 250) {
-                            speed = (got - lastBytes) * 1000.0 / Math.max(1L, now - lastMs);
-                            lastBytes = got;
-                            lastMs = now;
-                            final int pct = finalTotal > 0 ? (int) Math.min(100, (got * 100L) / finalTotal) : 0;
-                            final String st = finalTotal > 0
-                                    ? String.format(Locale.ROOT, "%s / %s  •  %d%%  •  %s/s",
-                                    formatBytes(got), formatBytes(finalTotal), pct, formatBytes((long) speed))
-                                    : String.format(Locale.ROOT, "%s  •  %s/s",
-                                    formatBytes(got), formatBytes((long) speed));
-                            main.post(() -> {
-                                bar.setIndeterminate(finalTotal <= 0);
-                                bar.setProgress(pct);
-                                statsLabel.setText(st);
-                            });
-                        }
-                    }
-                }
-                if (got < 1024) {
-                    throw new IllegalStateException("File too small (" + got + " B) — download failed.");
-                }
-                if (target.exists()) target.delete();
-                if (!part.renameTo(target)) {
-                    throw new IllegalStateException("Could not save downloaded file.");
-                }
-                final long finalSize = target.length();
-                main.post(() -> {
-                    downloading.set(false);
-                    bar.setIndeterminate(false);
-                    bar.setProgress(100);
-                    statsLabel.setText("Complete • " + formatBytes(finalSize));
-                    Toast.makeText(a, "Downloaded " + finalName + " (" + formatBytes(finalSize) + ")", Toast.LENGTH_LONG).show();
-                    d.dismiss();
-                    if (onDone != null) onDone.run();
-                });
-            } catch (InterruptedException ce) {
-                if (part.exists()) part.delete();
-                main.post(() -> {
-                    downloading.set(false);
-                    Toast.makeText(a, "Download cancelled", Toast.LENGTH_SHORT).show();
-                });
-            } catch (Throwable e) {
-                if (part.exists()) part.delete();
-                main.post(() -> {
-                    downloading.set(false);
-                    bar.setIndeterminate(false);
-                    bar.setVisibility(View.GONE);
-                    dlBtn.setEnabled(true);
-                    dlBtn.setAlpha(1f);
-                    statsLabel.setText("Error: " + e.getMessage());
-                    Toast.makeText(a, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            } finally {
-                if (conn != null) conn.disconnect();
+        ZeroModelDownloadService.setListener(new ZeroModelDownloadService.Listener() {
+            @Override
+            public void onProgress(String fn, int pct, String stats, boolean indeterminate) {
+                bar.setIndeterminate(indeterminate);
+                bar.setProgress(pct);
+                statsLabel.setText(stats);
             }
-        }, "zero-hf-download").start();
+
+            @Override
+            public void onFinished(String fn, long finalSize) {
+                downloading.set(false);
+                bar.setIndeterminate(false);
+                bar.setProgress(100);
+                statsLabel.setText("Complete • " + formatBytes(finalSize));
+                if (!a.isFinishing()) {
+                    Toast.makeText(a, "Downloaded " + fn + " (" + formatBytes(finalSize) + ")", Toast.LENGTH_LONG).show();
+                    try { d.dismiss(); } catch (Throwable ignored) {}
+                }
+                if (onDone != null) onDone.run();
+            }
+
+            @Override
+            public void onError(String fn, String message) {
+                downloading.set(false);
+                bar.setIndeterminate(false);
+                bar.setVisibility(View.GONE);
+                dlBtn.setText("Retry");
+                dlBtn.setEnabled(true);
+                dlBtn.setAlpha(1f);
+                statsLabel.setText("Error: " + message);
+                if (!a.isFinishing()) {
+                    Toast.makeText(a, "Download failed: " + message, Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onCancelled(String fn) {
+                downloading.set(false);
+                dlBtn.setText("Download");
+                dlBtn.setEnabled(true);
+                dlBtn.setAlpha(1f);
+                statsLabel.setText("Cancelled");
+            }
+        });
+
+        // Allow closing dialog while download keeps running uninterrupted in background
+        d.setOnDismissListener(dialog -> {
+            if (ZeroModelDownloadService.isRunning()) {
+                Toast.makeText(a, "Downloading in background — see notification bar", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        ZeroModelDownloadService.start(a, urlStr, finalName, knownTotal);
     }
 
     static void copyRunCommand(Context c, File modelFile) {

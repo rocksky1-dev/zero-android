@@ -212,12 +212,13 @@ public class ZeroLiveActivity extends Activity {
         pCard.setElevation(dp(4));
 
         previewImg = new ImageView(this);
-        previewImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        previewImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        previewImg.setBackgroundColor(Color.parseColor("#0F172A"));
         previewImg.setImageResource(R.drawable.zero_logo_card);
-        pCard.addView(previewImg, new LinearLayout.LayoutParams(dp(120), dp(68)));
+        pCard.addView(previewImg, new LinearLayout.LayoutParams(dp(84), dp(178)));
 
         TextView pLabel = new TextView(this);
-        pLabel.setText("Screen sharing • 1 FPS");
+        pLabel.setText("Full screen • Fast live");
         pLabel.setTextSize(11);
         pLabel.setTextColor(Color.parseColor("#546489"));
         pLabel.setPadding(0, dp(4), 0, 0);

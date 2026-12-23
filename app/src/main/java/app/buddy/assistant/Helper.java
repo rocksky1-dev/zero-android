@@ -40,6 +40,7 @@ final class Helper {
             {"linux/SKILLS.md", "/root/.buddy/SKILLS.md", "644"},
             {"linux/SKILLS.md", "/root/.buddy/work/SKILLS.md", "644"},
             {"linux/SKILLS.md", "/root/.agents/skills/creative-media/SKILL.md", "644"},
+            {"linux/SKILLS.md", "/root/.config/opencode/skills/creative-media/SKILL.md", "644"},
             // Buddy's own skill, with the user's shared ones (Settings, Skills): every agent reads it there by a neutral
             // path (it was in the workspace's .claude folder, which read oddly in a Codex or OpenCode chat's steps)
             {"linux/android-app/SKILL.md", "/root/.agents/skills/android-app/SKILL.md", "600"},

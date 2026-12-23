@@ -46,6 +46,12 @@ final class ZeroLive {
     static final String[] LIVE_MODELS = {"gemini-live-1", "gemini-4-live", "gemini-live-duplex-1"};
 
     private static final String TAG = "ZeroLive";
+    private static volatile ZeroLive activeInstance;
+
+    static void stopActiveIfAny() {
+        ZeroLive z = activeInstance;
+        if (z != null) z.stop();
+    }
     private static final int IN_RATE = 16000;
     private static final int OUT_RATE = 24000;
 
@@ -103,6 +109,8 @@ final class ZeroLive {
 
     void start(String apiKey, String model, String voice, boolean shareScreen, boolean allowActions) {
         if (running.getAndSet(true)) return;
+        activeInstance = this;
+        ZeroLiveService.start(ctx);
         this.screenShareOn.set(shareScreen);
         this.phoneActionsOn.set(allowActions);
         this.autoMinimizedThisSession = false;
@@ -202,6 +210,8 @@ final class ZeroLive {
         } catch (Throwable ignored) {}
         setSpeaking(false);
         ZeroLiveOverlay.hide();
+        ZeroLiveService.stop(ctx);
+        if (activeInstance == this) activeInstance = null;
     }
 
     private void sendSetup(String model, String voice) {
@@ -289,6 +299,16 @@ final class ZeroLive {
                 new JSONObject().put("seconds", prop("number", "Duration in seconds")).put("label", prop("string", "Optional label")), new String[]{"seconds"}));
         arr.put(fn("wait_for", "Wait until specific text appears on screen.",
                 new JSONObject().put("text", prop("string", "Text to wait for")), new String[]{"text"}));
+        arr.put(fn("run_shell", "Run a Linux/Python terminal command inside Zero Linux (full normal AI access).",
+                new JSONObject().put("command", prop("string", "Shell command to run")), new String[]{"command"}));
+        arr.put(fn("screenshot", "Take a full-screen snapshot of the phone.",
+                new JSONObject(), new String[]{}));
+        arr.put(fn("read_notifications", "Read current Android notifications.",
+                new JSONObject(), new String[]{}));
+        arr.put(fn("calendar_events", "List upcoming calendar events.",
+                new JSONObject(), new String[]{}));
+        arr.put(fn("clipboard", "Read or copy text to the phone clipboard.",
+                new JSONObject().put("text", prop("string", "Optional text to copy; omit to read")), new String[]{}));
         return arr;
     }
 
@@ -412,10 +432,32 @@ final class ZeroLive {
                             int elId = args.optInt("id", -1);
                             ZeroScreenMap.El el = ZeroScreenMap.find(elId);
                             if (el == null) {
-                                rawRes = new JSONObject().put("error", "Element #" + elId + " not found. Use a number from the latest screen frame or call read_screen.");
+                                ZeroScreenMap.capture(svc, 50);
+                                el = ZeroScreenMap.find(elId);
+                            }
+                            if (el == null) {
+                                rawRes = new JSONObject().put("error", "Element #" + elId + " not found. Call read_screen to get fresh numbered buttons.");
                             } else {
+                                try {
+                                    java.util.List<float[]> pts = new java.util.ArrayList<>();
+                                    pts.add(new float[]{el.cx, el.cy});
+                                    pts.add(new float[]{el.cx, el.cy});
+                                    ZeroCursor.animate(svc, pts, 280L);
+                                } catch (Throwable ignored) {}
                                 rawRes = svc.callTool("tap", new JSONObject().put("x", el.cx).put("y", el.cy));
                             }
+                        } else if ("read_screen".equals(name)) {
+                            rawRes = svc.callTool("read_screen", args);
+                            java.util.List<ZeroScreenMap.El> els = ZeroScreenMap.capture(svc, 50);
+                            if (!els.isEmpty()) {
+                                String base = simplifyToolResult(rawRes).optString("result", "");
+                                rawRes = new JSONObject().put("result", ZeroScreenMap.legend(els) + "
+" + base);
+                            }
+                        } else if ("run_shell".equals(name)) {
+                            String cmd = args.optString("command", "");
+                            String out = Linux.installed(ctx) ? Linux.exec(ctx, cmd, 60) : "Linux is not installed yet.";
+                            rawRes = new JSONObject().put("result", out.length() > 4000 ? out.substring(0, 4000) : out);
                         } else if ("youtube_search".equals(name)) {
                             String q = android.net.Uri.encode(args.optString("query", ""));
                             rawRes = svc.callTool("open_url", new JSONObject().put("url", "https://www.youtube.com/results?search_query=" + q));
@@ -437,6 +479,9 @@ final class ZeroLive {
                             rawRes = svc.callTool(name, args);
                         }
                         toolOut = simplifyToolResult(rawRes);
+                        if (isVisualPhoneTool(name) && screenShareOn.get() && screenThread != null) {
+                            screenThread.interrupt();
+                        }
                     }
                 } catch (Throwable e) {
                     try {
@@ -497,6 +542,11 @@ final class ZeroLive {
             case "press": return "Pressing " + args.optString("button", "back");
             case "open_url": return "Opening link";
             case "wait_for": return "Waiting for “" + args.optString("text", "") + "”";
+            case "run_shell": return "Running Linux command";
+            case "screenshot": return "Capturing screen";
+            case "read_notifications": return "Reading notifications";
+            case "calendar_events": return "Checking calendar";
+            case "clipboard": return "Using clipboard";
             default: return "Working…";
         }
     }
@@ -622,7 +672,7 @@ final class ZeroLive {
         screenThread = new Thread(() -> {
             while (running.get()) {
                 try {
-                    Thread.sleep(1050); // ~1 FPS live vision stream
+                    Thread.sleep(850); // Smooth & WebSocket-safe interval (wakes instantly after any action)
                     if (!screenShareOn.get() || ws == null || !ws.isOpen()) continue;
                     BuddyService svc = BuddyService.get();
                     if (svc == null) continue;
@@ -643,7 +693,7 @@ final class ZeroLive {
                                     // Keep the preview 100% clean (no numbers shown to user)
                                     final Bitmap previewBmp = bmp;
                                     main.post(() -> {
-                                        if (listener != null) listener.onScreenPreview(previewBmp, "Screen sharing • 1 FPS");
+                                        if (listener != null) listener.onScreenPreview(previewBmp, "Full screen • Fast live");
                                     });
                                     // Build invisible Set-of-Mark badges ONLY for the AI frame
                                     int screenW = ctx.getResources().getDisplayMetrics().widthPixels;
@@ -679,24 +729,14 @@ final class ZeroLive {
                                                                 .put("mimeType", "image/jpeg")
                                                                 .put("data", sendB64))));
                                 ws.sendText(msg.toString());
-                                if (!legend.isEmpty() && !legend.equals(lastLegend)) {
-                                    lastLegend = legend;
-                                    JSONObject legMsg = new JSONObject()
-                                            .put("clientContent", new JSONObject()
-                                                    .put("turns", new JSONArray()
-                                                            .put(new JSONObject()
-                                                                    .put("role", "user")
-                                                                    .put("parts", new JSONArray()
-                                                                            .put(new JSONObject().put("text", legend)))))
-                                                    .put("turnComplete", false));
-                                    ws.sendText(legMsg.toString());
-                                }
+                                // Badges are already drawn directly on the JPEG frame; full legend is returned on read_screen.
                             }
                             break;
                         }
                     }
                 } catch (InterruptedException e) {
-                    return;
+                    if (!running.get()) return;
+                    // Instant wake-up after a phone action: grab a fresh frame right away!
                 } catch (Throwable ignored) {
                     // Gracefully skip rate-limited frame
                 }

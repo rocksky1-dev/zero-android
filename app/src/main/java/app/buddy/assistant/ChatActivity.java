@@ -136,6 +136,9 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     /** The hidden screen's sheet from a tap on a running step's picture (it shows the screen live), or null. */
     private android.app.Dialog takeOverSheet;
     private TextView title, chipText;
+    private LinearLayout projectsBtn;
+    private android.widget.ImageView projectsIcon;
+    private TextView projectsLabel;
     private Button skipBtn;
     private UsageGauge usage;
     /** Whose numbers were last asked for here, and whether the chat was working at the last look (see refresh). */
@@ -294,6 +297,29 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         cp.topMargin = dp(this, 3);
         titles.addView(chips, cp);
         top.addView(titles, weight1());
+        // Projects pill button: opens mini file manager to bind a phone or workspace folder to this chat
+        projectsBtn = row(this);
+        projectsBtn.setGravity(Gravity.CENTER_VERTICAL);
+        projectsBtn.setPaddingRelative(dp(this, 8), dp(this, 5), dp(this, 9), dp(this, 5));
+        projectsBtn.setMinimumHeight(dp(this, 30));
+        projectsIcon = new android.widget.ImageView(this);
+        projectsIcon.setImageResource(R.drawable.ms_folder);
+        projectsBtn.addView(projectsIcon, new LinearLayout.LayoutParams(dp(this, 14), dp(this, 14)));
+        projectsLabel = new TextView(this);
+        projectsLabel.setText("Projects");
+        projectsLabel.setTextSize(12);
+        projectsLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        projectsLabel.setSingleLine(true);
+        projectsLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        projectsLabel.setMaxWidth(dp(this, 78));
+        LinearLayout.LayoutParams plp = wrap();
+        plp.setMarginStart(dp(this, 4));
+        projectsBtn.addView(projectsLabel, plp);
+        projectsBtn.setOnClickListener(v -> ZeroProjectsSheet.show(this, ses, hub, label -> refreshProjectsBtn()));
+        LinearLayout.LayoutParams pbp = wrap();
+        pbp.setMarginStart(dp(this, 4));
+        pbp.setMarginEnd(dp(this, 2));
+        top.addView(projectsBtn, pbp);
         // how much is used, for whichever agent the chat is on (where it says: ChatUsage): a ring; a tap, the sheet
         usage = new UsageGauge(this);
         usage.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 40), dp(this, 44)));
@@ -4456,6 +4482,27 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 l.text, getString(R.string.later_cancel), true, () -> Schedules.cancelLater(this, ses, l.id)));
     }
 
+    private void refreshProjectsBtn() {
+        if (projectsBtn == null || projectsLabel == null || projectsIcon == null) return;
+        boolean active = ses != null && ZeroProjectsSheet.hasProject(this, ses);
+        String label = ses != null ? ZeroProjectsSheet.activeLabel(this, ses) : "Projects";
+        projectsLabel.setText(active ? label : "Projects");
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(this, 99));
+        if (active) {
+            bg.setColor(0x1F0B6CFF);
+            bg.setStroke(dp(this, 1), 0x660B6CFF);
+            projectsLabel.setTextColor(ACCENT);
+            projectsIcon.setImageTintList(ColorStateList.valueOf(ACCENT));
+        } else {
+            bg.setColor(0x14000000);
+            bg.setStroke(dp(this, 1), 0x22000000);
+            projectsLabel.setTextColor(MUTED);
+            projectsIcon.setImageTintList(ColorStateList.valueOf(MUTED));
+        }
+        projectsBtn.setBackground(bg);
+    }
+
     private void refresh() {
         if (backgroundPanel != null) backgroundPanel.setShown(resumed && !ses.running && !turns.pictured());
         window.setShown(resumed);
@@ -4465,6 +4512,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         speaker.setImageTintList(ColorStateList.valueOf(speak ? ACCENT : MUTED));
         title.setText(ses.label());
         chipText.setText(Models.chip(ses));
+        refreshProjectsBtn();
         paintAgentChip();
         if (agentChip != null) {
             agentChip.setAlpha(1f); // (a tap while it works: the pick waits for the run's end, see chooseAgent)

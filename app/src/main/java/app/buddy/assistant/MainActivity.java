@@ -59,6 +59,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         hub = ChatHub.get(this);
+        if (Linux.installed(this)) GitHub.prefetch(this);
         if (!Prefs.onboarded(this)) {
             // already set up: no need for the guide
             if (new SetupState(this).count() >= 3) Prefs.setOnboarded(this, true);

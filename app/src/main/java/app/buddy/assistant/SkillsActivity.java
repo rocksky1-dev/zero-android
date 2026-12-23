@@ -13,6 +13,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.List;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ProgressBar;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 import static app.buddy.assistant.Ui.*;
 
 /**
@@ -38,6 +54,10 @@ public class SkillsActivity extends Screen {
         TextView t = title(this, getString(R.string.skills_title), 18);
         t.setPaddingRelative(dp(this, 6), 0, 0, 0);
         top.addView(t, weight1());
+        ImageButton rBtn = iconButton(this, R.drawable.ic_zero_refresh, "Refresh");
+        rBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
+        rBtn.setOnClickListener(v -> render());
+        top.addView(rBtn);
         root.addView(top, full());
         ScrollView sv = new ScrollView(this);
         body = column(this);
@@ -59,6 +79,7 @@ public class SkillsActivity extends Screen {
 
     private void render() {
         body.removeAllViews();
+        addGithubSkillsCard();
         body.addView(text(this, getString(R.string.skills_intro), 13, MUTED), full());
         if (!Linux.installed(this)) {
             body.addView(text(this, getString(R.string.skills_need_linux), 15, TEXT), gap(18));
@@ -201,4 +222,281 @@ public class SkillsActivity extends Screen {
         p.topMargin = dp(this, top);
         return p;
     }
+
+    /** Card to discover and install SKILL.md files directly from any GitHub repo or folder link. */
+    private void addGithubSkillsCard() {
+        LinearLayout card = column(this);
+        GradientDrawable cbg = new GradientDrawable();
+        cbg.setColor(CARD);
+        cbg.setCornerRadius(dp(this, 18));
+        cbg.setStroke(dp(this, 1), OUTLINE);
+        card.setBackground(cbg);
+        card.setPaddingRelative(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
+
+        LinearLayout hdr = row(this);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.addView(icon(this, R.drawable.ic_zero_github, TEXT, 20),
+                new LinearLayout.LayoutParams(dp(this, 20), dp(this, 20)));
+        TextView ht = title(this, "Add skills from GitHub", 16);
+        ht.setPaddingRelative(dp(this, 8), 0, 0, 0);
+        hdr.addView(ht, weight1());
+        card.addView(hdr, full());
+
+        TextView desc = text(this, "Paste owner/repo or a GitHub folder link. Every folder with SKILL.md appears below so you can add it instantly.", 12, MUTED);
+        LinearLayout.LayoutParams dp1 = full();
+        dp1.topMargin = dp(this, 6);
+        card.addView(desc, dp1);
+
+        LinearLayout inpRow = row(this);
+        inpRow.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText input = new EditText(this);
+        input.setHint("owner/repo or github.com link");
+        input.setHintTextColor(MUTED);
+        input.setTextColor(TEXT);
+        input.setTextSize(14);
+        input.setSingleLine(true);
+        input.setPaddingRelative(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setColor(CARD2);
+        ibg.setCornerRadius(dp(this, 12));
+        ibg.setStroke(dp(this, 1), OUTLINE);
+        input.setBackground(ibg);
+        inpRow.addView(input, new LinearLayout.LayoutParams(0, dp(this, 44), 1f));
+
+        final TextView findBtn = text(this, "Find", 14, ON_ACCENT);
+        findBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        findBtn.setGravity(Gravity.CENTER);
+        GradientDrawable fbg = new GradientDrawable();
+        fbg.setColor(ACCENT);
+        fbg.setCornerRadius(dp(this, 12));
+        findBtn.setBackground(fbg);
+        LinearLayout.LayoutParams fbp = new LinearLayout.LayoutParams(dp(this, 68), dp(this, 44));
+        fbp.setMarginStart(dp(this, 8));
+        inpRow.addView(findBtn, fbp);
+
+        LinearLayout.LayoutParams irp = full();
+        irp.topMargin = dp(this, 10);
+        card.addView(inpRow, irp);
+
+        final TextView statusTv = text(this, "", 12, MUTED);
+        statusTv.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sp = full();
+        sp.topMargin = dp(this, 8);
+        card.addView(statusTv, sp);
+
+        final ProgressBar pb = new ProgressBar(this);
+        pb.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pbp = new LinearLayout.LayoutParams(dp(this, 24), dp(this, 24));
+        pbp.gravity = Gravity.CENTER_HORIZONTAL;
+        pbp.topMargin = dp(this, 8);
+        card.addView(pb, pbp);
+
+        final LinearLayout resultsBox = column(this);
+        LinearLayout.LayoutParams rbp = full();
+        rbp.topMargin = dp(this, 8);
+        card.addView(resultsBox, rbp);
+
+        findBtn.setOnClickListener(v -> {
+            String raw = input.getText() == null ? "" : input.getText().toString().trim();
+            if (raw.isEmpty()) {
+                Toast.makeText(this, "Paste a GitHub repo or link first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            findBtn.setEnabled(false);
+            findBtn.setAlpha(0.6f);
+            pb.setVisibility(View.VISIBLE);
+            statusTv.setVisibility(View.VISIBLE);
+            statusTv.setText("Scanning repository for SKILL.md files…");
+            resultsBox.removeAllViews();
+
+            new Thread(() -> {
+                try {
+                    String[] parsed = parseGhSkillUrl(raw);
+                    if (parsed == null) throw new IllegalArgumentException("Use owner/repo or https://github.com/owner/repo");
+                    String owner = parsed[0], repo = parsed[1], branch = parsed[2], subPath = parsed[3];
+
+                    // Resolve default branch if not specified
+                    if (branch.isEmpty()) {
+                        String meta = httpGet("https://api.github.com/repos/" + owner + "/" + repo);
+                        JSONObject mo = new JSONObject(meta);
+                        branch = mo.optString("default_branch", "main");
+                    }
+                    final String useBranch = branch;
+                    String treeJson = httpGet("https://api.github.com/repos/" + owner + "/" + repo
+                            + "/git/trees/" + useBranch + "?recursive=1");
+                    JSONArray tree = new JSONObject(treeJson).optJSONArray("tree");
+                    final List<String> skillPaths = new ArrayList<>();
+                    if (tree != null) {
+                        for (int i = 0; i < tree.length(); i++) {
+                            JSONObject node = tree.getJSONObject(i);
+                            String p = node.optString("path", "");
+                            if (!"blob".equals(node.optString("type"))) continue;
+                            if (!subPath.isEmpty() && !p.startsWith(subPath)) continue;
+                            if (p.equalsIgnoreCase("SKILL.md") || p.toLowerCase(Locale.ROOT).endsWith("/skill.md")) {
+                                skillPaths.add(p);
+                            }
+                        }
+                    }
+
+                    runOnUiThread(() -> {
+                        pb.setVisibility(View.GONE);
+                        findBtn.setEnabled(true);
+                        findBtn.setAlpha(1f);
+                        if (skillPaths.isEmpty()) {
+                            statusTv.setText("No SKILL.md files found in " + owner + "/" + repo);
+                            return;
+                        }
+                        statusTv.setText("Found " + skillPaths.size() + " skill(s) in " + owner + "/" + repo + " (" + useBranch + ")");
+                        int maxShow = Math.min(40, skillPaths.size());
+                        for (int i = 0; i < maxShow; i++) {
+                            final String sPath = skillPaths.get(i);
+                            final String sName = skillNameFromPath(sPath, repo);
+                            LinearLayout sRow = row(this);
+                            sRow.setGravity(Gravity.CENTER_VERTICAL);
+                            sRow.setPaddingRelative(dp(this, 10), dp(this, 8), dp(this, 10), dp(this, 8));
+                            GradientDrawable sbg = new GradientDrawable();
+                            sbg.setColor(CARD2);
+                            sbg.setCornerRadius(dp(this, 10));
+                            sRow.setBackground(sbg);
+
+                            LinearLayout st = column(this);
+                            st.addView(title(this, sName, 14));
+                            TextView pt = text(this, sPath, 11, MUTED);
+                            pt.setSingleLine(true);
+                            pt.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                            st.addView(pt);
+                            sRow.addView(st, weight1());
+
+                            final TextView addBtn = text(this, "Add", 12, ACCENT_TEXT);
+                            addBtn.setTypeface(Typeface.DEFAULT_BOLD);
+                            addBtn.setPaddingRelative(dp(this, 12), dp(this, 6), dp(this, 12), dp(this, 6));
+                            GradientDrawable abg = new GradientDrawable();
+                            abg.setColor(ACCENT_SOFT);
+                            abg.setCornerRadius(dp(this, 8));
+                            addBtn.setBackground(abg);
+                            addBtn.setOnClickListener(av -> {
+                                addBtn.setText("…");
+                                addBtn.setEnabled(false);
+                                installSkillFromGh(owner, repo, useBranch, sPath, sName, addBtn);
+                            });
+                            sRow.addView(addBtn, wrap());
+
+                            LinearLayout.LayoutParams srp = full();
+                            srp.topMargin = dp(this, 6);
+                            resultsBox.addView(sRow, srp);
+                        }
+                        if (skillPaths.size() > maxShow) {
+                            resultsBox.addView(text(this, "+ " + (skillPaths.size() - maxShow) + " more (paste a subfolder link to narrow down)", 11, MUTED));
+                        }
+                    });
+                } catch (Throwable e) {
+                    runOnUiThread(() -> {
+                        pb.setVisibility(View.GONE);
+                        findBtn.setEnabled(true);
+                        findBtn.setAlpha(1f);
+                        statusTv.setText("Error: " + e.getMessage());
+                    });
+                }
+            }, "gh-skills-find").start();
+        });
+
+        LinearLayout.LayoutParams cardLp = full();
+        cardLp.topMargin = dp(this, 8);
+        cardLp.bottomMargin = dp(this, 12);
+        body.addView(card, cardLp);
+    }
+
+    private void installSkillFromGh(String owner, String repo, String branch, String sPath, String sName, TextView addBtn) {
+        new Thread(() -> {
+            try {
+                String rawUrl = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + "/" + sPath;
+                String md = httpGet(rawUrl);
+                String safeName = sName.replaceAll("[^a-zA-Z0-9._-]", "-").toLowerCase(Locale.ROOT);
+                if (safeName.isEmpty()) safeName = "skill";
+                File linuxRoot = Linux.root(this);
+                File d1 = new File(linuxRoot, "root/.agents/skills/" + safeName);
+                File d2 = new File(linuxRoot, "root/.config/opencode/skills/" + safeName);
+                d1.mkdirs();
+                d2.mkdirs();
+                byte[] bytes = md.getBytes(StandardCharsets.UTF_8);
+                try (FileOutputStream f1 = new FileOutputStream(new File(d1, "SKILL.md"))) {
+                    f1.write(bytes);
+                }
+                try (FileOutputStream f2 = new FileOutputStream(new File(d2, "SKILL.md"))) {
+                    f2.write(bytes);
+                }
+                final String doneName = safeName;
+                runOnUiThread(() -> {
+                    addBtn.setText("Added ✓");
+                    addBtn.setTextColor(OK);
+                    ZeroSkillsBridge.invalidate();
+                    Toast.makeText(this, "Added skill: " + doneName, Toast.LENGTH_SHORT).show();
+                    render();
+                });
+            } catch (Throwable e) {
+                runOnUiThread(() -> {
+                    addBtn.setText("Retry");
+                    addBtn.setEnabled(true);
+                    Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "gh-skill-add").start();
+    }
+
+    private static String skillNameFromPath(String path, String fallback) {
+        int slash = path.lastIndexOf('/');
+        if (slash <= 0) return fallback;
+        String parent = path.substring(0, slash);
+        int ps = parent.lastIndexOf('/');
+        return ps >= 0 ? parent.substring(ps + 1) : parent;
+    }
+
+    private static String[] parseGhSkillUrl(String raw) {
+        String s = raw.trim().replaceAll("/+$", "");
+        if (s.startsWith("https://github.com/")) s = s.substring("https://github.com/".length());
+        else if (s.startsWith("http://github.com/")) s = s.substring("http://github.com/".length());
+        else if (s.startsWith("github.com/")) s = s.substring("github.com/".length());
+        if (s.endsWith(".git")) s = s.substring(0, s.length() - 4);
+        String[] parts = s.split("/");
+        if (parts.length < 2) return null;
+        String owner = parts[0].trim();
+        String repo = parts[1].trim();
+        if (owner.isEmpty() || repo.isEmpty()) return null;
+        String branch = "";
+        String subPath = "";
+        if (parts.length >= 4 && ("tree".equals(parts[2]) || "blob".equals(parts[2]))) {
+            branch = parts[3];
+            if (parts.length > 4) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 4; i < parts.length; i++) {
+                    if (i > 4) sb.append('/');
+                    sb.append(parts[i]);
+                }
+                subPath = sb.toString();
+            }
+        }
+        return new String[]{owner, repo, branch, subPath};
+    }
+
+    private static String httpGet(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(20000);
+        conn.setRequestProperty("User-Agent", "Zero-Android/1.0");
+        conn.setRequestProperty("Accept", "application/vnd.github+json,*/*");
+        int code = conn.getResponseCode();
+        if (code >= 400) {
+            conn.disconnect();
+            throw new IllegalStateException("HTTP " + code);
+        }
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+            return sb.toString();
+        } finally {
+            conn.disconnect();
+        }
+    }
+
 }

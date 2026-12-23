@@ -50,3 +50,8 @@ Replies appear in a small bubble: keep them short and plain — one to three sen
   2. Use Linux terminal + Python (`Pillow`, `numpy`, `cairosvg`, `matplotlib`, `scipy`, `ffmpeg`, `zipfile`) to generate the **real output file** right away — never just offer SVG text!
   3. **Design Quality Floor (Studio-Grade Graphics)**: Never produce ugly flat shapes or MS-Paint-style drawings. Always render at **2×–4× supersampling** and downsample with `Image.LANCZOS`, use rich multi-stop gradients, soft radial glows, subtle rim lighting, balanced modern geometry, crisp typography, and clean drop shadows.
   4. Verify the output file exists, is non-empty, and deliver/attach the actual `.png` / `.mp4` / `.gif` / `.wav` / `.zip` file directly to the user.
+
+## Graphics & Logo Quality Rule (STRICT)
+- Whenever asked to create a logo, icon, poster, art, or image: **ALWAYS** read `SKILLS.md` first.
+- **FIRST CHOICE**: Generate real AI artwork via Flux (`https://image.pollinations.ai/prompt/...&model=flux&nologo=true&width=1024&height=1024`) saved to `./output/<name>.png`, or if exact typography/transparency is required, create a rich multi-layer SVG (gradients, glow, shadows, bold 140px+ typography) and render to 2048×2048 PNG with `rsvg-convert` / `cairosvg`.
+- **STRICTLY BANNED**: Ugly flat `PIL.ImageDraw.ellipse` circles and `ImageFont.load_default()` bitmap text!
