@@ -106,6 +106,7 @@ final class ZeroCursor {
                 && Math.hypot(end[0] - start[0], end[1] - start[1]) < 28f;
 
         main.post(() -> {
+          try {
             ensure(svc);
             if (!attached || root == null) return;
             main.removeCallbacks(hideTask);
@@ -155,6 +156,7 @@ final class ZeroCursor {
             });
             moveAnim.start();
             main.postDelayed(hideTask, 1800);
+          } catch (Throwable ignored) {}
         });
     }
 

@@ -63,16 +63,17 @@ final class ZeroLive {
     private final AtomicBoolean screenShareOn = new AtomicBoolean(false);
     private final AtomicBoolean phoneActionsOn = new AtomicBoolean(true);
     private final AtomicBoolean speaking = new AtomicBoolean(false);
+    private final AtomicBoolean wakeFrame = new AtomicBoolean(false);
     private final AtomicLong lastAudioOutMs = new AtomicLong(0);
 
-    private Listener listener;
-    private ZeroLiveWs ws;
+    private volatile Listener listener;
+    private volatile ZeroLiveWs ws;
     private AudioRecord recorder;
     private AcousticEchoCanceler aec;
     private AudioTrack player;
-    private Thread micThread;
-    private Thread screenThread;
-    private Thread speakWatcher;
+    private volatile Thread micThread;
+    private volatile Thread screenThread;
+    private volatile Thread speakWatcher;
     private boolean autoMinimizedThisSession = false;
     private String lastLegend = "";
 
@@ -103,7 +104,10 @@ final class ZeroLive {
 
     void setScreenShareOn(boolean on) {
         screenShareOn.set(on);
-        if (on && running.get() && screenThread == null) startScreenLoop();
+        if (on && running.get()) {
+            wakeFrame.set(true);
+            startScreenLoop();
+        }
         if (!on) autoMinimizedThisSession = false;
     }
 
@@ -159,7 +163,8 @@ final class ZeroLive {
     }
 
     void sendUserText(String text) {
-        if (!running.get() || ws == null || text == null || text.trim().isEmpty()) return;
+        ZeroLiveWs w = ws;
+        if (!running.get() || w == null || !w.isOpen() || text == null || text.trim().isEmpty()) return;
         try {
             JSONObject msg = new JSONObject()
                     .put("clientContent", new JSONObject()
@@ -169,7 +174,7 @@ final class ZeroLive {
                                             .put("parts", new JSONArray()
                                                     .put(new JSONObject().put("text", text.trim())))))
                             .put("turnComplete", true));
-            ws.sendText(msg.toString());
+            w.sendText(msg.toString());
         } catch (Throwable ignored) {
         }
     }
@@ -478,8 +483,9 @@ final class ZeroLive {
                             rawRes = svc.callTool(name, args);
                         }
                         toolOut = simplifyToolResult(rawRes);
-                        if (isVisualPhoneTool(name) && screenShareOn.get() && screenThread != null) {
-                            screenThread.interrupt();
+                        if (isVisualPhoneTool(name) && screenShareOn.get()) {
+                            wakeFrame.set(true);
+                            if (screenThread == null || !screenThread.isAlive()) startScreenLoop();
                         }
                     }
                 } catch (Throwable e) {
@@ -496,12 +502,15 @@ final class ZeroLive {
                             .put("response", toolOut));
                 } catch (Throwable ignored) {}
             }
-            if (ws != null && running.get()) {
+            ZeroLiveWs w = ws;
+            if (w != null && w.isOpen() && running.get()) {
                 try {
-                    ws.sendText(new JSONObject()
+                    w.sendText(new JSONObject()
                             .put("toolResponse", new JSONObject().put("functionResponses", responses))
                             .toString());
-                } catch (Throwable ignored) {}
+                } catch (Throwable e) {
+                    Log.e(TAG, "toolResponse send failed", e);
+                }
             }
         });
     }
@@ -648,7 +657,8 @@ final class ZeroLive {
                 byte[] chunk = new byte[1280]; // 40ms @ 16kHz PCM16
                 while (running.get()) {
                     int n = recorder.read(chunk, 0, chunk.length);
-                    if (n > 0 && micOn.get() && ws != null && ws.isOpen()) {
+                    ZeroLiveWs w = ws;
+                    if (n > 0 && micOn.get() && w != null && w.isOpen()) {
                         String b64 = Base64.encodeToString(chunk, 0, n, Base64.NO_WRAP);
                         JSONObject msg = new JSONObject()
                                 .put("realtimeInput", new JSONObject()
@@ -656,7 +666,7 @@ final class ZeroLive {
                                                 .put(new JSONObject()
                                                         .put("mimeType", "audio/pcm;rate=16000")
                                                         .put("data", b64))));
-                        ws.sendText(msg.toString());
+                        w.sendText(msg.toString());
                     }
                 }
             } catch (Throwable e) {
@@ -666,13 +676,18 @@ final class ZeroLive {
         micThread.start();
     }
 
-    private void startScreenLoop() {
-        if (screenThread != null) return;
+    private synchronized void startScreenLoop() {
+        if (screenThread != null && screenThread.isAlive()) return;
         screenThread = new Thread(() -> {
             while (running.get()) {
                 try {
-                    Thread.sleep(850); // Smooth & WebSocket-safe interval (wakes instantly after any action)
-                    if (!screenShareOn.get() || ws == null || !ws.isOpen()) continue;
+                    // Wake within ~100ms after a phone action WITHOUT interrupting SSLSocket writes!
+                    for (int i = 0; i < 9 && running.get(); i++) {
+                        if (wakeFrame.getAndSet(false)) break;
+                        Thread.sleep(100);
+                    }
+                    ZeroLiveWs w = ws;
+                    if (!running.get() || !screenShareOn.get() || w == null || !w.isOpen()) continue;
                     BuddyService svc = BuddyService.get();
                     if (svc == null) continue;
                     JSONObject res = svc.callTool("screenshot", new JSONObject());
@@ -687,14 +702,13 @@ final class ZeroLive {
                                 byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
                                 Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                                 String sendB64 = b64;
-                                String legend = "";
                                 if (bmp != null) {
                                     // Keep the preview 100% clean (no numbers shown to user)
                                     final Bitmap previewBmp = bmp;
                                     main.post(() -> {
                                         if (listener != null) listener.onScreenPreview(previewBmp, "Full screen • Fast live");
                                     });
-                                    // Build invisible Set-of-Mark badges ONLY for the AI frame
+                                    // Build compact AI frame (max 720px wide) so WebSocket never chokes during taps
                                     int screenW = ctx.getResources().getDisplayMetrics().widthPixels;
                                     int screenH = ctx.getResources().getDisplayMetrics().heightPixels;
                                     try {
@@ -708,34 +722,50 @@ final class ZeroLive {
                                             }
                                         }
                                     } catch (Throwable ignored) {}
-                                    java.util.List<ZeroScreenMap.El> els = ZeroScreenMap.capture(svc, 50);
-                                    if (!els.isEmpty()) {
-                                        Bitmap annotated = ZeroScreenMap.annotate(bmp, els, screenW, screenH);
-                                        if (annotated != null && annotated != bmp) {
-                                            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                                            if (annotated.compress(Bitmap.CompressFormat.JPEG, 82, baos)) {
-                                                sendB64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                    Bitmap aiSrc = bmp;
+                                    boolean scaledOwned = false;
+                                    if (bmp.getWidth() > 720) {
+                                        int tw = 720;
+                                        int th = Math.max(1, Math.round(bmp.getHeight() * (720f / bmp.getWidth())));
+                                        try {
+                                            Bitmap scaled = Bitmap.createScaledBitmap(bmp, tw, th, true);
+                                            if (scaled != null && scaled != bmp) {
+                                                aiSrc = scaled;
+                                                scaledOwned = true;
                                             }
+                                        } catch (Throwable ignored) {}
+                                    }
+                                    java.util.List<ZeroScreenMap.El> els = ZeroScreenMap.capture(svc, 50);
+                                    Bitmap annotated = els.isEmpty() ? aiSrc : ZeroScreenMap.annotate(aiSrc, els, screenW, screenH);
+                                    if (annotated != null) {
+                                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                        if (annotated.compress(Bitmap.CompressFormat.JPEG, 70, baos)) {
+                                            sendB64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                                        }
+                                        if (annotated != aiSrc && annotated != bmp) {
                                             annotated.recycle();
                                         }
-                                        legend = ZeroScreenMap.legend(els);
+                                    }
+                                    if (scaledOwned && aiSrc != bmp) {
+                                        aiSrc.recycle();
                                     }
                                 }
-                                JSONObject msg = new JSONObject()
-                                        .put("realtimeInput", new JSONObject()
-                                                .put("mediaChunks", new JSONArray()
-                                                        .put(new JSONObject()
-                                                                .put("mimeType", "image/jpeg")
-                                                                .put("data", sendB64))));
-                                ws.sendText(msg.toString());
-                                // Badges are already drawn directly on the JPEG frame; full legend is returned on read_screen.
+                                ZeroLiveWs wSend = ws;
+                                if (running.get() && screenShareOn.get() && wSend != null && wSend.isOpen()) {
+                                    JSONObject msg = new JSONObject()
+                                            .put("realtimeInput", new JSONObject()
+                                                    .put("mediaChunks", new JSONArray()
+                                                            .put(new JSONObject()
+                                                                    .put("mimeType", "image/jpeg")
+                                                                    .put("data", sendB64))));
+                                    wSend.sendText(msg.toString());
+                                }
                             }
                             break;
                         }
                     }
                 } catch (InterruptedException e) {
                     if (!running.get()) return;
-                    // Instant wake-up after a phone action: grab a fresh frame right away!
                 } catch (Throwable ignored) {
                     // Gracefully skip rate-limited frame
                 }

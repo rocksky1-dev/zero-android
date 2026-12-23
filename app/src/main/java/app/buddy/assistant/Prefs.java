@@ -1185,6 +1185,16 @@ final class Prefs {
         sp(c).edit().putString("speech_engine", e).apply();
     }
 
+    /** Selected offline Piper TTS voice model id (default: Ryan US Male). */
+    static String piperVoice(Context c) {
+        String v = sp(c).getString("piper_voice", "en_US-ryan-medium");
+        return (v == null || v.trim().isEmpty()) ? "en_US-ryan-medium" : v.trim();
+    }
+
+    static void setPiperVoice(Context c, String v) {
+        sp(c).edit().putString("piper_voice", v == null ? "en_US-ryan-medium" : v.trim()).apply();
+    }
+
     /**
      * The phone's TTS engine Buddy speaks with ("": the phone's default, so a new default is followed). A package name
      * ("app.marmalade.tts") pins it for people whose phone default is changed by other apps.

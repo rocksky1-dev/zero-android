@@ -134,6 +134,9 @@ final class ZeroLiveWs {
         if (closed.get()) return;
         try {
             sendFrameRaw(opcode, payload);
+        } catch (java.io.InterruptedIOException e) {
+            // Do not kill the entire Live session on a thread interrupt while writing a frame
+            android.util.Log.w("ZeroLiveWs", "Frame send interrupted; keeping socket open", e);
         } catch (Throwable e) {
             if (!closed.get()) {
                 closed.set(true);

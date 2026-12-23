@@ -334,15 +334,24 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         speaker = iconButton(this, R.drawable.ms_volume_off, getString(R.string.chat_read_aloud), MUTED);
         speaker.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44)));
         speaker.setOnClickListener(v -> {
-            Prefs.setSpeakReplies(this, !Prefs.speakReplies(this));
-            if (!Prefs.speakReplies(this)) Voice.stopSpeaking();
-            Toast.makeText(this, Prefs.speakReplies(this) ? R.string.chat_read_aloud_on : R.string.chat_read_aloud_off,
+            if (!ZeroPiper.isInstalled(this)) {
+                ZeroPiperSheet.show(this, this::refresh);
+                return;
+            }
+            boolean next = !Prefs.speakReplies(this);
+            Prefs.setSpeakReplies(this, next);
+            if (next) {
+                Prefs.setSpeechEngine(this, "piper");
+            } else {
+                Voice.stopSpeaking();
+            }
+            Toast.makeText(this, next ? "Piper TTS ON (" + ZeroPiper.findVoice(ZeroPiper.activeVoiceId(this)).name + ")" : "Read aloud OFF",
                     Toast.LENGTH_SHORT).show();
             refresh();
         });
-        // which voice reads replies, without leaving the chat: the phone's (Marmalade, Google…) or a cloud one
+        // Long-press: open Piper TTS voice selector & demo (plus other engines)
         speaker.setOnLongClickListener(v -> {
-            voiceOutputSheet();
+            ZeroPiperSheet.show(this, this::refresh);
             return true;
         });
         top.addView(speaker);

@@ -799,18 +799,6 @@ final class ChatHub {
         }
         boolean hasFiles = files != null && !files.isEmpty();
         if (text.isEmpty() && !hasFiles && sendingLinux == null) return null;
-        if (!rule && ses != null) {
-            String zeroProj = ZeroProjectsSheet.activePath(app, ses);
-            if (!zeroProj.isEmpty()) {
-                String projHdr = "[Active Project Folder: " + zeroProj
-                        + " — Perform ALL file reads, writes, edits, app builds, and shell commands inside this folder!]\n\n";
-                prompt = (prompt == null || prompt.isEmpty()) ? projHdr : (projHdr + prompt);
-            }
-            String skillsHdr = ZeroSkillsBridge.promptHeader(app);
-            if (!skillsHdr.isEmpty()) {
-                prompt = (prompt == null || prompt.isEmpty()) ? skillsHdr : (skillsHdr + prompt);
-            }
-        }
         // the phone tools live in Buddy's accessibility service: without it the agent can't reach them and its run
         // ends a few seconds in, which looked like Buddy's Linux had failed. Said as what it is (issue #54).
         // (before Auto picks a route: a message refused here must not move the chat to another agent)

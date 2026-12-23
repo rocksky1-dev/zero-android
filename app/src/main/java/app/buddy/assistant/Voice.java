@@ -626,6 +626,16 @@ final class Voice {
                 .trim();
         if (clean.isEmpty()) return;
         SpeechPause.begin(c);
+        if ("piper".equals(Prefs.speechEngine(c)) && ZeroPiper.isInstalled(c)) {
+            final Context app = c.getApplicationContext();
+            final int said = sayGen;
+            ZeroPiper.speak(app, clean, t -> {
+                if (said != sayGen) return;
+                SpeechPause.begin(app);
+                phoneSpeak(app, t);
+            });
+            return;
+        }
         if ("elevenlabs".equals(Prefs.speechEngine(c)) && ElevenLabs.signedIn(c)) {
             final Context app = c.getApplicationContext();
             final int said = sayGen; // (stopped since: the phone's voice doesn't read it instead)
@@ -876,7 +886,7 @@ final class Voice {
 
     /** Buddy is reading something aloud (phone voice or ChatGPT's). */
     static boolean isSpeaking() {
-        return CodexSpeech.active() || ElevenLabs.active() || pending != null || sayPending > 0
+        return ZeroPiper.active() || CodexSpeech.active() || ElevenLabs.active() || pending != null || sayPending > 0
                 || (tts != null && ttsReady && tts.isSpeaking());
     }
 
@@ -884,6 +894,7 @@ final class Voice {
         sayGen++;
         sayPending = 0; // (the ones still finding their language belong to the stopped reading)
         pending = null;
+        ZeroPiper.stop();
         CodexSpeech.stop();
         ElevenLabs.stop();
         if (tts != null && ttsReady) tts.stop();
