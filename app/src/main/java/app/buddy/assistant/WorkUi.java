@@ -878,14 +878,14 @@ final class WorkUi {
         LinearLayout mid = column(a);
         mid.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
 
-        TextView headTv = text(a, summary.head, 13.5f, TEXT);
+        TextView headTv = text(a, summary.head, 14, TEXT);
         headTv.setTypeface(sans(a, 600));
         headTv.setSingleLine(true);
         headTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mid.addView(headTv);
 
         if (!summary.preview.isEmpty()) {
-            TextView prevTv = text(a, summary.preview, 11.5f, MUTED);
+            TextView prevTv = text(a, summary.preview, 12, MUTED);
             prevTv.setSingleLine(true);
             prevTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams pp = full();
