@@ -176,6 +176,7 @@ final class ZeroPiperSheet {
         list.setOrientation(LinearLayout.VERTICAL);
 
         final boolean[] busy = {false};
+        final TextView[] actionBtnRef = new TextView[1];
 
         ZeroPiper.ProgressListener installCb = new ZeroPiper.ProgressListener() {
             @Override
@@ -202,6 +203,9 @@ final class ZeroPiperSheet {
                 busy[0] = false;
                 progStep.setText("Error: " + message);
                 speedTxt.setText("");
+                if (actionBtnRef[0] != null && !installed) {
+                    actionBtnRef[0].setText("Retry Install Piper TTS");
+                }
                 Toast.makeText(a, message, Toast.LENGTH_LONG).show();
             }
         };
@@ -282,6 +286,7 @@ final class ZeroPiperSheet {
 
         // Primary bottom action button
         TextView actionBtn = new TextView(a);
+        actionBtnRef[0] = actionBtn;
         actionBtn.setTextSize(15.5f);
         actionBtn.setTextColor(Color.WHITE);
         actionBtn.setTypeface(Ui.sans(a, 700));

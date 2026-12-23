@@ -797,30 +797,56 @@ final class WorkUi {
      * thing it did. A tap opens the steps under it (each a row that opens under itself), and closes them.
      */
     static final class Summary {
-        final String head, many;
+        final String head, many, preview;
         final Set<Integer> kinds = new LinkedHashSet<>();
         final boolean bad, stopped;
 
         Summary(Context a, List<Sessions.Msg> steps) {
             long ms = 0;
             String end = "";
-            int count = 0;
+            int tools = 0;
+            int thoughts = 0;
             boolean known = false;
+            String lastLine = "";
             for (Sessions.Msg m : steps) {
                 if (m.ranMs > 0) {
                     ms += m.ranMs;
                     end = m.ranEnd;
                     known = true;
                 }
-                if (m.thought == null) count++;
-                if (m.work != null) kinds.add(m.work.kind);
+                if (m.thought != null) {
+                    thoughts++;
+                    if (lastLine.isEmpty()) {
+                        String th = m.thought.replace('\n', ' ').trim();
+                        if (!th.isEmpty()) lastLine = th;
+                    }
+                } else {
+                    tools++;
+                    if (m.work != null) {
+                        kinds.add(m.work.kind);
+                        String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
+                        String ttl = m.work.title() == null ? "" : m.work.title().trim();
+                        if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Ran: " : "") + cmd;
+                        else if (!ttl.isEmpty()) lastLine = ttl;
+                    }
+                }
             }
             bad = "failed".equals(end);
             stopped = "stopped".equals(end);
             String took = known ? time(a, Math.max(1000, ms)) : "";
-            String n = a.getResources().getQuantityString(R.plurals.work_steps, count, count);
-            head = took.isEmpty() ? n : a.getString(bad ? R.string.work_failed_after : stopped ? R.string.work_stopped_after : R.string.work_done_in, took);
-            many = took.isEmpty() ? "" : n;
+            StringBuilder h = new StringBuilder();
+            if (bad) h.append(took.isEmpty() ? "Failed" : "Failed " + took);
+            else if (stopped) h.append(took.isEmpty() ? "Stopped" : "Stopped " + took);
+            else h.append(took.isEmpty() ? "Worked" : "Worked " + took);
+            if (tools > 0) {
+                h.append(" · ").append(tools).append(tools == 1 ? " tool call" : " tool calls");
+            }
+            if (thoughts > 0) {
+                h.append(" · ").append(thoughts).append(thoughts == 1 ? " thought" : " thoughts");
+            }
+            head = h.toString();
+            many = "";
+            preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
         }
     }
 
@@ -833,49 +859,47 @@ final class WorkUi {
 
     static View done(Context a, List<Sessions.Msg> steps, boolean open, Runnable all) {
         Summary summary = new Summary(a, steps);
-        String head = summary.head, many = summary.many;
-        TextView t = text(a, "", 14, MUTED);
-        LinearLayout card = new LinearLayout(a) {
-            @Override
-            protected void onMeasure(int ws, int hs) {
-                // Reserve the words, end mark and arrow first. Long translations can wrap even without the icons.
-                int room = MeasureSpec.getSize(ws) - getPaddingLeft() - getPaddingRight()
-                        - dp(a, 18) - dp(a, 20) - dp(a, 8) - t.getPaddingLeft() - t.getPaddingRight()
-                        - (int) Math.ceil(android.text.Layout.getDesiredWidth(t.getText(), t.getPaint()));
-                for (int i = 2; i < getChildCount() - 1; i++) {
-                    room -= dp(a, 16) + dp(a, 4);
-                    getChildAt(i).setVisibility(room >= 0 ? VISIBLE : GONE);
-                }
-                super.onMeasure(ws, hs);
-            }
-        };
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(rounded(a, CARD, 16));
-        card.setMinimumHeight(dp(a, 44));
-        card.setPaddingRelative(dp(a, 12), dp(a, 4), dp(a, 10), dp(a, 4));
         boolean bad = summary.bad, stopped = summary.stopped;
-        card.addView(icon(a, bad ? R.drawable.ms_error : stopped ? R.drawable.ms_close : R.drawable.ms_check, bad ? ERR : stopped ? MUTED : OK, 18));
-        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder(head);
-        line.setSpan(new android.text.style.ForegroundColorSpan(TEXT), 0, line.length(), 0);
-        if (!many.isEmpty()) line.append(" · ").append(many);
-        t.setText(line);
-        t.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
-        card.addView(t, weight1());
-        int shown = 0;
-        for (int k : summary.kinds) {
-            if (shown++ == 4) break;
-            ImageView i = icon(a, symbol(k), tint(k, false)[1], 16);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(a, 16), dp(a, 16));
-            ip.setMarginStart(dp(a, 4));
-            card.addView(i, ip);
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(a, 14));
+        bg.setStroke(dp(a, 1), LINE);
+        card.setBackground(bg);
+        card.setPaddingRelative(dp(a, 12), dp(a, 10), dp(a, 10), dp(a, 10));
+
+        ImageView mark = icon(a, bad ? R.drawable.ms_error : stopped ? R.drawable.ms_close : R.drawable.ms_check,
+                bad ? ERR : stopped ? MUTED : OK, 18);
+        card.addView(mark);
+
+        LinearLayout mid = column(a);
+        mid.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
+
+        TextView headTv = text(a, summary.head, 13.5f, TEXT);
+        headTv.setTypeface(sans(a, 600));
+        headTv.setSingleLine(true);
+        headTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(headTv);
+
+        if (!summary.preview.isEmpty()) {
+            TextView prevTv = text(a, summary.preview, 11.5f, MUTED);
+            prevTv.setSingleLine(true);
+            prevTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams pp = full();
+            pp.topMargin = dp(a, 1);
+            mid.addView(prevTv, pp);
         }
-        ImageView arrow = icon(a, open ? R.drawable.ms_expand_less : R.drawable.ms_expand_more, MUTED, 20);
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20));
-        ap.setMarginStart(dp(a, 8));
-        card.addView(arrow, ap);
+        card.addView(mid, weight1());
+
+        ImageView arrow = icon(a, open ? R.drawable.ms_expand_more : R.drawable.ms_chevron_right, MUTED, 20);
+        card.addView(arrow, new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20)));
+
         card.setForeground(a.getDrawable(ripple(a, false)));
         card.setOnClickListener(v -> all.run());
-        card.setContentDescription(line + ", " + a.getString(open ? R.string.work_hide_steps : R.string.work_every_step));
+        card.setContentDescription(summary.head + ", " + a.getString(open ? R.string.work_hide_steps : R.string.work_every_step));
         return card;
     }
 

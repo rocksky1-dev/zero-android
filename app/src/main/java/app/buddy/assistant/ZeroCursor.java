@@ -39,17 +39,50 @@ final class ZeroCursor {
     private static float curX = -1, curY = -1;
     private static int sizePx;
     private static boolean attached;
+    private static BuddyService lastSvc;
 
     private static final Runnable hideTask = () -> {
-        if (root != null) {
-            root.animate().alpha(0f).setDuration(260).withEndAction(() -> {
-                if (root != null) root.setVisibility(View.GONE);
-            }).start();
-        }
+        try {
+            if (root != null) {
+                root.animate().alpha(0f).setDuration(260).withEndAction(() -> {
+                    try {
+                        if (root != null) root.setVisibility(View.GONE);
+                    } catch (Throwable ignored) {}
+                }).start();
+            }
+        } catch (Throwable ignored) {}
     };
 
+    /** Safely remove overlay when BuddyService stops/restarts so we never hold a dead window token. */
+    static void detach() {
+        main.post(() -> {
+            try {
+                main.removeCallbacks(hideTask);
+                if (moveAnim != null) { moveAnim.cancel(); moveAnim = null; }
+                if (clickAnim != null) { clickAnim.cancel(); clickAnim = null; }
+                if (root != null && wm != null) {
+                    try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {}
+            root = null;
+            cursor = null;
+            trail1 = null;
+            trail2 = null;
+            ripple = null;
+            wm = null;
+            lastSvc = null;
+            attached = false;
+        });
+    }
+
     private static void ensure(BuddyService svc) {
-        if (attached && root != null) return;
+        if (attached && root != null && lastSvc == svc) return;
+        if (root != null && wm != null) {
+            try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}
+            root = null;
+            attached = false;
+        }
+        lastSvc = svc;
         try {
             wm = (WindowManager) svc.getSystemService(Context.WINDOW_SERVICE);
             float d = svc.getResources().getDisplayMetrics().density;
@@ -100,8 +133,15 @@ final class ZeroCursor {
     /** Animate cursor smoothly along a tap or swipe gesture path (safe from any thread). */
     static void animate(BuddyService svc, List<float[]> points, long durationMs) {
         if (svc == null || points == null || points.isEmpty()) return;
-        final float[] start = points.get(0);
-        final float[] end = points.get(points.size() - 1);
+        final float[] start;
+        final float[] end;
+        try {
+            start = points.get(0);
+            end = points.get(points.size() - 1);
+            if (start == null || end == null || start.length < 2 || end.length < 2) return;
+        } catch (Throwable ignored) {
+            return;
+        }
         final boolean isTap = points.size() <= 2
                 && Math.hypot(end[0] - start[0], end[1] - start[1]) < 28f;
 
@@ -126,33 +166,39 @@ final class ZeroCursor {
             final float fx = end[0], fy = end[1];
             final long glideMs = isTap ? 240L : Math.max(240L, Math.min(520L, durationMs));
 
+            final boolean[] clicked = {false};
             moveAnim = ValueAnimator.ofFloat(0f, 1f);
             moveAnim.setDuration(glideMs);
             moveAnim.setInterpolator(EASE);
             moveAnim.addUpdateListener(a -> {
-                float p = (float) a.getAnimatedValue();
-                float nx, ny;
-                if (isTap) {
-                    nx = lerp(sx, fx, p);
-                    ny = lerp(sy, fy, p);
-                } else {
-                    if (p < 0.35f) {
-                        float q = p / 0.35f;
-                        nx = lerp(sx, tx, q);
-                        ny = lerp(sy, ty, q);
+                try {
+                    float p = (float) a.getAnimatedValue();
+                    float nx, ny;
+                    if (isTap) {
+                        nx = lerp(sx, fx, p);
+                        ny = lerp(sy, fy, p);
                     } else {
-                        float q = (p - 0.35f) / 0.65f;
-                        nx = lerp(tx, fx, q);
-                        ny = lerp(ty, fy, q);
+                        if (p < 0.35f) {
+                            float q = p / 0.35f;
+                            nx = lerp(sx, tx, q);
+                            ny = lerp(sy, ty, q);
+                        } else {
+                            float q = (p - 0.35f) / 0.65f;
+                            nx = lerp(tx, fx, q);
+                            ny = lerp(ty, fy, q);
+                        }
                     }
-                }
-                // Motion-blur ghost trail lagging smoothly behind
-                float t1x = lerp(curX, nx, 0.45f), t1y = lerp(curY, ny, 0.45f);
-                float t2x = lerp(curX, nx, 0.20f), t2y = lerp(curY, ny, 0.20f);
-                place(nx, ny, t1x, t1y, t2x, t2y);
-                curX = nx;
-                curY = ny;
-                if (p >= 0.99f && isTap) triggerClick(fx, fy);
+                    // Motion-blur ghost trail lagging smoothly behind
+                    float t1x = lerp(curX, nx, 0.45f), t1y = lerp(curY, ny, 0.45f);
+                    float t2x = lerp(curX, nx, 0.20f), t2y = lerp(curY, ny, 0.20f);
+                    place(nx, ny, t1x, t1y, t2x, t2y);
+                    curX = nx;
+                    curY = ny;
+                    if (p >= 0.99f && isTap && !clicked[0]) {
+                        clicked[0] = true;
+                        triggerClick(fx, fy);
+                    }
+                } catch (Throwable ignored) {}
             });
             moveAnim.start();
             main.postDelayed(hideTask, 1800);
@@ -175,13 +221,19 @@ final class ZeroCursor {
     }
 
     private static void triggerClick(float x, float y) {
-        if (cursor != null) {
-            cursor.animate().scaleX(0.78f).scaleY(0.78f).setDuration(90)
-                    .withEndAction(() -> cursor.animate().scaleX(1f).scaleY(1f).setDuration(140).start())
-                    .start();
-        }
-        if (ripple != null) ripple.pulse(x, y);
-        if (clickAnim != null) clickAnim.cancel();
+        try {
+            if (cursor != null) {
+                cursor.animate().scaleX(0.78f).scaleY(0.78f).setDuration(90)
+                        .withEndAction(() -> {
+                            try {
+                                if (cursor != null) cursor.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                            } catch (Throwable ignored) {}
+                        })
+                        .start();
+            }
+            if (ripple != null) ripple.pulse(x, y);
+            if (clickAnim != null) clickAnim.cancel();
+        } catch (Throwable ignored) {}
     }
 
     private static float lerp(float a, float b, float t) {

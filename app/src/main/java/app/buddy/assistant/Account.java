@@ -1042,11 +1042,10 @@ final class Account {
                     String o;
                     try {
                         o = Linux.exec(app, Linux.apk(240) + "update -q && " + Linux.apk(240) + "add -q bash curl jq libgcc libstdc++ ripgrep git "
-                                + "ca-certificates procps coreutils findutils"
+                                + "ca-certificates procps coreutils findutils python3 py3-pillow py3-numpy ffmpeg librsvg gcompat font-dejavu"
                                 + (claude() || agy() || grok() || vibe() || muse() || hermes() ? "" : " nodejs npm")
                                 + (agy() ? " util-linux-misc" : "") // script: Antigravity's sign-in needs a terminal
-                                + (vibe() ? " python3 zstd" : "") // Vibe's Python side, and zstd for the glibc it runs on
-                                + (hermes() ? " python3" : "")
+                                + (vibe() ? " zstd" : "") // zstd for the glibc Vibe runs on
                                 + " && rm -rf /var/cache/apk/* >/dev/null 2>&1 && echo TOOLS_OK", 1200);
                     } finally {
                         apkDone.set(true);

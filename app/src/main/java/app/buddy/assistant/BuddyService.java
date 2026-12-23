@@ -479,6 +479,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
     @Override
     public void onDestroy() {
         try {
+            ZeroCursor.detach();
             Background.stopWifiWait(this);
             Events.stop(this);
             DebugLock.stop(this);

@@ -66,8 +66,16 @@ jobs:
             echo "BUDDY_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
             echo "BUDDY_KEY_ALIAS=zero" >> "$GITHUB_ENV"
             echo "HAS_OFFICIAL_KEYSTORE=false" >> "$GITHUB_ENV"
-            echo "Generated signing keystore so Zero.apk installs cleanly."
+            echo "::warning title=Temporary signing key::ZERO_KEYSTORE_BASE64 secret is not set. Android will show package conflict when updating over a previous build. Add ZERO_KEYSTORE_BASE64, ZERO_KEYSTORE_PASSWORD, and ZERO_KEY_ALIAS in Settings -> Secrets -> Actions to enable seamless updates."
+            echo "Generated temporary signing keystore (updates require persistent ZERO_KEYSTORE_BASE64 secret)."
           fi
+
+      - name: Auto-increment build versionCode
+        run: |
+          NEW_CODE=$((561 + GITHUB_RUN_NUMBER))
+          sed -i "s/VERSION_CODE = [0-9]*/VERSION_CODE = $NEW_CODE/" app/src/main/java/app/buddy/assistant/BuildInfo.java
+          echo "ZERO_BUILD_CODE=$NEW_CODE" >> "$GITHUB_ENV"
+          echo "Set BuildInfo.VERSION_CODE=$NEW_CODE"
 
       - name: Build the Zero Engine
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" tools/engine_for_gradle.sh
@@ -106,14 +114,15 @@ jobs:
             TAG="latest"
             TITLE="Zero Latest Build"
           fi
+          NOTES="Build ${ZERO_BUILD_CODE} (commit \`${GITHUB_SHA::7}\`). Download **Zero.apk** to install or update.\n<!-- ZERO_CODE:${ZERO_BUILD_CODE} ZERO_SHA:${GITHUB_SHA::7} -->"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/Zero.apk "dist/zero-${GITHUB_REF_NAME//\//-}.apk" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "Signed installable build from commit \`${GITHUB_SHA::7}\`. Download **Zero.apk** to install."
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
           else
             gh release create "$TAG" dist/Zero.apk "dist/zero-${GITHUB_REF_NAME//\//-}.apk" \
               --title "$TITLE" \
               --latest \
-              --notes "Signed installable build from commit \`${GITHUB_SHA::7}\`. Download **Zero.apk** to install."
+              --notes "$NOTES"
           fi
 
       # Only run upstream F-Droid reproducibility check when official signing keystore secret is configured

@@ -1886,7 +1886,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 TextView fn = text(this, f.getName(), 13, TEXT);
                 fn.setTypeface(sans(this, 600));
                 tx.addView(fn);
-                tx.addView(text(this, ZeroLocalModels.formatBytes(f.length()) + " • Tap to copy llama-server cmd", 11, MUTED));
+                tx.addView(text(this, ZeroLocalModels.formatBytes(f.length()) + " • Ready in Model Selector (This phone) ✓", 11, OK));
                 fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView del = text(this, "✕", 14, 0xFFE11D48);

@@ -486,6 +486,18 @@ final class ChatHub {
 
     private List<String> sendingLinux;
 
+    /** Wakes the chat automatically when a ZeroBgShell job finishes (returns "busy" if currently running). */
+    String sendBgShellDone(String chatId, String shown, String prompt) {
+        if (chatId == null || chatId.isEmpty()) return "missing";
+        Sessions.Session target = null;
+        for (Sessions.Session s : new ArrayList<>(sessions.all)) {
+            if (chatId.equals(s.id)) { target = s; break; }
+        }
+        if (target == null) return "missing";
+        if (target.running) return "busy";
+        return send(target, shown, null, prompt, false, false);
+    }
+
     /** A notification rule's run (see Triggers): the chat shows a short line, the agent gets the whole prompt. */
     String sendFromRule(Sessions.Session ses, String shown, String prompt) {
         return send(ses, shown, null, prompt, false);
@@ -3694,6 +3706,7 @@ final class ChatHub {
             case "open_app": return BuddyApp.str(R.string.hub_tool_open_app, in.optString("app"));
             case "list_apps": return BuddyApp.str(R.string.hub_tool_list_apps);
             case "open_url": return BuddyApp.str(R.string.hub_tool_open_url, said(full, in.optString("url"), 40));
+            case "bg_shell": return "Background shell · " + said(full, in.optString("label", in.optString("command")), 50);
             case "phone_shell": return BuddyApp.str(R.string.hub_tool_phone_shell, said(full, in.optString("command"), 60));
             case "wait":
             case "ToolSearch":

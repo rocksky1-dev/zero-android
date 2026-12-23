@@ -58,6 +58,8 @@ final class OnPhone {
         String[] parts = {};
         /** Run by Buddy's own engine only (Qwen4), never by llama.cpp's: offered only where the APK has that engine. */
         boolean forBuddyEngine;
+        /** Non-null for user-imported / Hugging Face downloaded .gguf files from ZeroLocalModels. */
+        File customFile;
 
         /** A model for Buddy's own engine, with its further files ("file sha256 [address]" each, as parts). */
         Model forBuddyEngine(String... parts) {
@@ -87,6 +89,19 @@ final class OnPhone {
             this.sha256 = sha256;
             this.license = license;
             this.note = note;
+        }
+
+        Model(String id, String name, File customFile, int context) {
+            this.id = id;
+            this.name = name;
+            this.file = customFile.getName();
+            this.url = "";
+            this.sha256 = "";
+            this.license = "Local GGUF";
+            this.note = 0;
+            this.context = context;
+            this.size = customFile.length();
+            this.customFile = customFile;
         }
     }
 
@@ -166,6 +181,47 @@ final class OnPhone {
     static Model model(String id) {
         for (Model m : MODELS) if (m.id.equals(id)) return m;
         return null;
+    }
+
+    static Model model(Context c, String id) {
+        Model builtIn = model(id);
+        if (builtIn != null) return builtIn;
+        if (c == null || id == null) return null;
+        for (Model m : customModels(c)) if (m.id.equals(id)) return m;
+        return null;
+    }
+
+    static String customIdFor(File f) {
+        String base = f.getName();
+        if (base.toLowerCase(java.util.Locale.ROOT).endsWith(".gguf")) {
+            base = base.substring(0, base.length() - 5);
+        }
+        String slug = base.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._-]+", "-");
+        return "custom-" + slug;
+    }
+
+    static String customNameFor(File f) {
+        String base = f.getName();
+        if (base.toLowerCase(java.util.Locale.ROOT).endsWith(".gguf")) {
+            base = base.substring(0, base.length() - 5);
+        }
+        return base.replace('_', ' ');
+    }
+
+    static List<Model> customModels(Context c) {
+        List<Model> out = new ArrayList<>();
+        try {
+            for (File f : ZeroLocalModels.listModels(c)) {
+                if (f.isFile() && f.length() > 1_000_000L) {
+                    out.add(new Model(customIdFor(f), customNameFor(f), f, 8192));
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    static File modelFile(Context c, Model m) {
+        return m.customFile != null ? m.customFile : new File(dir(c), "models/" + m.file);
     }
 
     private static File dir(Context c) {
@@ -266,6 +322,7 @@ final class OnPhone {
     }
 
     static boolean downloaded(Context c, Model m) {
+        if (m.customFile != null) return m.customFile.isFile() && m.customFile.length() > 1_000_000L;
         if (!new File(dir(c), "models/" + m.file).isFile()) return false;
         for (String p : m.parts) if (!new File(dir(c), "models/" + p.split(" ")[0]).isFile()) return false;
         return true;
@@ -274,6 +331,7 @@ final class OnPhone {
     static List<Model> downloaded(Context c) {
         List<Model> out = new ArrayList<>();
         for (Model m : MODELS) if (downloaded(c, m)) out.add(m);
+        out.addAll(customModels(c));
         return out;
     }
 
@@ -744,7 +802,7 @@ final class OnPhone {
             stop();
             return c.getString(R.string.onphone_too_hot);
         }
-        Model m = model(modelId);
+        Model m = model(c, modelId);
         if (m == null) return "No model \"" + modelId + "\" on this phone.";
         if (!downloaded(c, m)) return m.name + " isn't downloaded. Download it again in Zero's Settings → Models on this phone.";
         if (m.forBuddyEngine && !buddyEngine(c, m)) return NO_BUDDY_ENGINE; // (before another chat's model is stopped for it)
@@ -876,7 +934,7 @@ final class OnPhone {
         List<String> cmd = new ArrayList<>();
         cmd.add("/system/bin/linker64"); // Android runs a downloaded program only through its own loader
         cmd.add(new File(engine, "bin/llama-server").getAbsolutePath());
-        String[] args = {"-m", new File(dir(c), "models/" + m.file).getAbsolutePath(), "--host", "127.0.0.1",
+        String[] args = {"-m", modelFile(c, m).getAbsolutePath(), "--host", "127.0.0.1",
                 "--port", String.valueOf(PORT), "--jinja", "-c", String.valueOf(m.context), "-np", "1",
                 "--alias", m.id, "--no-webui",
                 // its progress is logged once a batch: 512 tokens (the default 2048 said nothing for minutes on a slow
@@ -1439,7 +1497,7 @@ final class OnPhone {
     /** The chip the engine runs on now, in words ("the CPU"), or null when it isn't running. */
     static String runningOn(Context c) {
         if (!alive() || running.isEmpty()) return null;
-        Model m = model(running);
+        Model m = model(c, running);
         return c.getString(R.string.onphone_work_running, m == null ? running : m.name, chip(c, ranOn(c)));
     }
 

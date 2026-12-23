@@ -1,7 +1,7 @@
-# Zero — Creative, Media & File Generation Skills (`SKILLS.md`)
+# Zero — Native Creative, Media, Audio & Piper TTS Skills (`SKILLS.md`)
 
 > Made by **SHIVAM** · Built-in playbook for **Zero** inside the Linux terminal.
-> Whenever the user asks for **motion graphics, videos, GIFs/WebPs, photo editing, sound effects (SFX), audio, PDFs, or ZIP files**, read this guide and run clean, self-contained Python + `ffmpeg` scripts to produce real deliverable files.
+> Whenever the user asks for **motion graphics, videos, GIFs/WebPs, logos/posters, photo editing, sound effects (SFX), voiceovers (Piper TTS), audio, PDFs, or ZIP files**, read this guide and run clean, self-contained **native Python (`pillow` + `numpy` + `wave`), SVG (`rsvg-convert`), `ffmpeg`, and local `piper` TTS** scripts to produce real deliverable files.
 
 ---
 
@@ -10,53 +10,84 @@
 2. Verify every generated file exists and is non-empty (`ls -lh ./output/`).
 3. For media previews, generate a quick contact-sheet PNG (optional for video/animation) and report exact file name, dimensions/duration, and file size.
 4. Keep temp frames in `./tmp_frames/` and clean them up after encoding.
+5. **100% Native Local Pipeline:** Always use **Python (`PIL`/Pillow, `numpy`, `wave`), SVG (`rsvg-convert`), `ffmpeg`, and local Piper TTS** — never depend on third-party image generation websites.
+6. If any package is missing in the terminal (e.g. older setup), quickly install it once:
+```bash
+apk add --no-cache python3 py3-pillow py3-numpy ffmpeg librsvg gcompat libstdc++ libgcc font-dejavu
+```
 
 ---
 
-## 0.5. REAL AI Image & Pro Logo Generation (STRICT — READ FIRST!)
+## 1. Studio Logos, Icons, Banners & Posters (Native Python `PIL` + `numpy` / SVG → PNG)
 
-**NEVER** draw ugly flat blue circles with `PIL.ImageDraw.ellipse()` and **NEVER** use `ImageFont.load_default()` (tiny 10px bitmap text) for logos, icons, banners, or illustrations!
+### Hard Quality Rules
+- ❌ **Never** use `ImageFont.load_default()` (tiny bitmap text). Always load a real bold `.ttf` such as `/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf` (or `LiberationSans-Bold.ttf`) at large size (`>= 120px` on a `1024px+` canvas).
+- ❌ **Never** deliver a flat single-color circle or tiny `< 15 KB` placeholder.
 
-### Option A — Real AI Image Generation (Flux / Diffusion) — **FIRST CHOICE for Logos, Art, Mascots, Wallpapers, 3D Icons**
-Use a real AI image generator directly via `curl` (no Pillow blobs!):
+### Option A — 4× Supersampled Procedural Logo / Poster (`PIL` + `numpy`)
+1. Render at **2048×2048** (or 2×–4× target size), then downsample to `1024×1024` with `Image.LANCZOS` for razor-sharp anti-aliasing.
+2. Layer stack:
+   - Rich multi-stop radial/diagonal gradient backdrop (`numpy` meshgrid) or transparent RGBA if requested.
+   - Ambient neon/soft glow layers (`ImageFilter.GaussianBlur(radius=60–90)` composited with `Image.alpha_composite`).
+   - Crisp geometric mark with inner specular highlight + clean rim stroke.
+   - Centered bold TTF typography with balanced tracking and soft drop shadow.
 
-```bash
-mkdir -p output
-PROMPT="sleek futuristic minimalist geometric logo for brand Zero, glowing electric cyan and royal blue 3D metallic glass ring symbolizing zero, dark obsidian studio background, crisp vector-inspired composition, dramatic rim lighting, ultra sharp, centered, Behance dribbble style, no gibberish text"
-ENC=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$PROMPT")
-curl -fsSL "https://image.pollinations.ai/prompt/${ENC}?width=1024&height=1024&model=flux&nologo=true&seed=$((RANDOM))" -o output/logo.png
-ls -lh output/logo.png
-file output/logo.png
+```python
+import os, numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+os.makedirs("output", exist_ok=True)
+S = 2048
+yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+dist = np.sqrt((xx - S/2)**2 + (yy - S/2)**2) / (S * 0.7)
+dist = np.clip(dist, 0.0, 1.0)
+# Deep obsidian -> royal indigo radial gradient
+r = (19 * (1 - dist) + 6 * dist).astype(np.uint8)
+g = (27 * (1 - dist) + 11 * dist).astype(np.uint8)
+b = (69 * (1 - dist) + 31 * dist).astype(np.uint8)
+base = Image.fromarray(np.dstack([r, g, b]), "RGB").convert("RGBA")
+
+# Soft cyan glow ring
+glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+gd = ImageDraw.Draw(glow)
+gd.ellipse([S*0.24, S*0.18, S*0.76, S*0.70], outline=(56, 189, 248, 220), width=56)
+base = Image.alpha_composite(base, glow.filter(ImageFilter.GaussianBlur(radius=65)))
+
+# Crisp ring mark
+mark = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+md = ImageDraw.Draw(mark)
+md.ellipse([S*0.24, S*0.18, S*0.76, S*0.70], outline=(56, 189, 248, 255), width=40)
+base = Image.alpha_composite(base, mark)
+
+# Bold typography
+font_path = "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"
+font = ImageFont.truetype(font_path, 190) if os.path.exists(font_path) else ImageFont.truetype("DejaVuSans-Bold.ttf", 190)
+td = ImageDraw.Draw(base)
+text = "ZERO"
+bb = td.textbbox((0, 0), text, font=font)
+tw, th = bb[2] - bb[0], bb[3] - bb[1]
+td.text(((S - tw)/2, S*0.76), text, font=font, fill=(248, 250, 252, 255))
+
+out = base.resize((1024, 1024), Image.LANCZOS)
+out.save("output/logo.png", optimize=True)
 ```
-- Always verify `output/logo.png` is a real PNG/JPEG (`> 40 KB`), NOT an HTML error page.
-- If the user has a Hugging Face / OpenAI / Stability / Gemini API key configured in env, prefer that API first.
-- If the user explicitly asks for exact text spelling in a logo, either (a) generate the clean icon mark with Flux **without text**, then composite crisp bold TTF typography below it (Option B), OR (b) build a clean layered **SVG** and rasterize it!
 
-### Option B — Studio Vector SVG → 2048×2048 PNG (Exact Typography, Geometric Brand Marks, Transparent Icons)
-When exact spelling, transparent backgrounds, or razor-sharp geometric brand marks are requested:
-1. Design a multi-layer **SVG** (`viewBox="0 0 1024 1024"`) with:
-   - Smooth `<linearGradient>` / `<radialGradient>` fills (rich depth, never flat `#007BFF` circle!)
-   - `<filter>` soft drop shadow / outer glow (`feGaussianBlur` + `feOffset`)
-   - Clean bold geometric typography (`font-size="140"`+, `font-weight="800"`, `letter-spacing="10"`)
-   - Balanced negative space and strong visual hierarchy
-2. Rasterize cleanly to **2048×2048 PNG** (`cairosvg` or `rsvg-convert` or `inkscape`):
+### Option B — Studio Vector SVG → 2048×2048 PNG (`rsvg-convert` / `cairosvg`)
+For razor-sharp geometric brand marks, transparent icons, and exact typography:
+1. Build a multi-layer **SVG** (`viewBox="0 0 1024 1024"`) with `<linearGradient>` / `<radialGradient>`, `<filter>` glow/drop shadow, and clean bold typography.
+2. Rasterize cleanly to PNG:
 ```bash
-# Install once if missing (quick & tiny)
-(command -v rsvg-convert >/dev/null || python3 -c "import cairosvg" 2>/dev/null) || apk add -q librsvg >/dev/null 2>&1
 if command -v rsvg-convert >/dev/null; then
   rsvg-convert -w 2048 -h 2048 output/logo.svg -o output/logo.png
 else
   python3 -c "import cairosvg; cairosvg.svg2png(url='output/logo.svg', write_to='output/logo.png', output_width=2048, output_height=2048)"
 fi
 ```
-3. **Hard Bans (NEVER DO THESE)**:
-   - ❌ `ImageFont.load_default()` — strictly banned! Always use real bold `.ttf` (`DejaVuSans-Bold.ttf` / Google Fonts) at `>= 120px` on a `1024px+` canvas.
-   - ❌ Flat single-color circle + thin white ring + random bar — strictly banned!
-   - ❌ Delivering a tiny `< 15 KB` placeholder or unverified file.
+3. Always deliver real `.png` / `.mp4` / `.gif` / `.wav` files — never just hand the user raw SVG code to convert manually.
 
 ---
 
-## 1. Motion Graphics & Video Generation (`PIL` + `numpy` + `ffmpeg`)
+## 2. Motion Graphics & Video Generation (`PIL` + `numpy` + `ffmpeg`)
 
 ### Best Defaults
 - **MP4 (universal Android/social playback):** H.264 (`libx264`), `-pix_fmt yuv420p`, `-crf 20`, `-movflags +faststart`, `30 fps`.
@@ -77,7 +108,7 @@ def ease_in_out(t):
 
 ### Render Frames → Seamless MP4 Loop
 ```python
-import os, subprocess
+import os, subprocess, math
 from PIL import Image, ImageDraw
 
 os.makedirs("tmp_frames", exist_ok=True)
@@ -91,7 +122,7 @@ for i in range(N):
     img = Image.new("RGB", (W, H), (10, 18, 40))
     d = ImageDraw.Draw(img)
     r = int(120 + 35 * math.sin(phase * 2))
-    d.ellipse([W//2 - r, H//2 - r, W//2 + r, H//2 + r], outline=(70, 160, 255), width=8)
+    d.ellipse([W//2 - r, H//2 - r, W//2 + r, H//2 + r], outline=(56, 189, 248), width=10)
     img.save(f"tmp_frames/f_{i:04d}.png")
 
 subprocess.run([
@@ -104,14 +135,15 @@ subprocess.run([
 ```
 
 ### Useful `ffmpeg` One-Liners
-- **Add audio to video:** `ffmpeg -y -i video.mp4 -i audio.wav -c:v copy -c:a aac -shortest output/final.mp4`
+- **Add audio/voiceover to video:** `ffmpeg -y -i output/motion_loop.mp4 -i output/voiceover.wav -c:v copy -c:a aac -shortest output/final.mp4`
+- **Add voiceover + background SFX mix:** `ffmpeg -y -i output/motion_loop.mp4 -i output/voiceover.wav -i output/sfx_bg.wav -filter_complex "[1:a]volume=1.0[v];[2:a]volume=0.25[b];[v][b]amix=inputs=2:duration=first[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -shortest output/final.mp4`
 - **Resize / optimize for mobile:** `ffmpeg -y -i in.mp4 -vf "scale=720:-2" -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart output/mobile.mp4`
 - **High-quality GIF:** `ffmpeg -y -i in.mp4 -vf "fps=15,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" output/anim.gif`
 - **Video → Frames:** `ffmpeg -y -i in.mp4 tmp_frames/f_%04d.png`
 
 ---
 
-## 2. Photo Editing & Graphic Design (`PIL` + `numpy`)
+## 3. Photo Editing & Graphic Design (`PIL` + `numpy`)
 
 ### Smooth Background Removal (White / Solid Chroma Key)
 ```python
@@ -139,9 +171,8 @@ def remove_white_bg(src_path, dst_path, lo=218, hi=246):
 
 ---
 
-## 3. Sound Effects (SFX) & Audio Synthesis (`numpy` + `wave` + `ffmpeg`)
+## 4. Sound Effects (SFX) & Audio Synthesis (`numpy` + `wave` + `ffmpeg`)
 
-### Generate Crisp UI Click, Chime, Whoosh & Bass Drop (Pure Python, Zero Extra Deps)
 ```python
 import numpy as np, wave
 
@@ -173,7 +204,6 @@ dur = 0.55
 tt = np.linspace(0, dur, int(SR * dur), False)
 noise = np.random.uniform(-1, 1, len(tt))
 env = np.sin(np.pi * (tt / dur)) ** 1.8
-# Simple moving-average softening
 kernel = np.ones(18) / 18.0
 whoosh = np.convolve(noise, kernel, mode="same") * env * 0.9
 save_wav("output/sfx_whoosh.wav", whoosh)
@@ -193,9 +223,57 @@ save_wav("output/sfx_bass_drop.wav", drop)
 
 ---
 
-## 4. Packaging & Multi-Format Deliverables (`zipfile`, CSV, Markdown, HTML)
+## 5. Offline Voiceover & Speech Synthesis (**Piper TTS** — Shared with Zero App!)
 
-### Pack Any Output Folder into a Clean `.zip`
+Zero uses **Piper TTS** stored at `/opt/piper/` and voices at `/opt/piper/voices/`.
+**Important:** If you install Piper TTS into `/opt/piper/` and a voice into `/opt/piper/voices/`, the **Zero app automatically detects and activates it** in the chat speaker button too!
+
+### Check if Piper TTS is Already Installed
+```bash
+ls -lh /opt/piper/piper /opt/piper/voices/*.onnx 2>/dev/null
+```
+
+### Install Piper TTS + Default Voice (Only if Missing & User Wants TTS / Voiceover)
+```bash
+apk add --no-cache gcompat libstdc++ libgcc curl tar
+mkdir -p /opt/piper/voices
+
+# 1. Official Piper aarch64 binary (~24.8 MB)
+curl -fL "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_aarch64.tar.gz" -o /opt/piper/piper_linux_aarch64.tar.gz
+tar -xzf /opt/piper/piper_linux_aarch64.tar.gz -C /opt/piper --strip-components=1
+rm -f /opt/piper/piper_linux_aarch64.tar.gz
+chmod +x /opt/piper/piper
+
+# 2. Download voice model + config (default: en_US-ryan-medium)
+# Ryan (US Male, ~63 MB):
+curl -fL "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx" -o /opt/piper/voices/en_US-ryan-medium.onnx
+curl -fL "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx.json" -o /opt/piper/voices/en_US-ryan-medium.onnx.json
+
+# Optional extra voices:
+# Alan (UK Male):
+#   https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx
+#   https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/en_GB-alan-medium.onnx.json
+# Pratham (Hindi Male):
+#   https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx
+#   https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json
+```
+
+### Generate Voiceover WAV & Mux into Video
+```bash
+mkdir -p output
+VOICE=/opt/piper/voices/en_US-ryan-medium.onnx
+echo "Hi, I am Zero. Your motion graphic is ready!" |   LD_LIBRARY_PATH=/opt/piper /opt/piper/piper   --model "$VOICE"   --espeak_data /opt/piper/espeak-ng-data   --output_file output/voiceover.wav
+
+ls -lh output/voiceover.wav
+
+# Combine with video:
+ffmpeg -y -i output/motion_loop.mp4 -i output/voiceover.wav -c:v copy -c:a aac -shortest output/final_with_tts.mp4
+```
+
+---
+
+## 6. Packaging & Multi-Format Deliverables (`zipfile`, CSV, Markdown, HTML)
+
 ```python
 import os, zipfile
 
@@ -216,14 +294,11 @@ zip_folder("output", "output/zero_deliverables.zip")
 - Audio clips cleanly without harsh distortion (`np.clip(-1.0, 1.0)`).
 - Always summarize exact output filename(s), format, resolution/duration, and file size.
 
+---
 
-## Pro Logo & Brand Graphic Recipe (4× Supersampled PNG — Studio Quality)
-When asked for a logo, app icon, banner, or poster PNG (never refuse!):
-1. Render canvas at **2048×2048** (or `2×–4×` target size), then downsample to `1024×1024` with `Image.LANCZOS` for razor-sharp anti-aliasing.
-2. Layer stack:
-   - Deep dark radial or diagonal multi-stop gradient backdrop (e.g. `#060B1F → #131B45 → #2B1760`) OR transparent RGBA background if requested.
-   - Subtle ambient glow rings (`GaussianBlur(radius=90)`) in electric cyan (`#38BDF8`), royal blue (`#2563EB`), and violet (`#8B5CF6`).
-   - Crisp geometric mark (hexagon/squircle/interlocking vector ring) with inner glossy specular highlight + subtle rim stroke.
-   - Modern bold typography centered with balanced tracking and soft drop shadow (load DejaVuSans-Bold / LiberationSans-Bold or fallback gracefully).
-3. Save with `img.save("logo.png", optimize=True)` and verify file size > 20 KB before returning.
-4. Always use real PNG/MP4/GIF/WAV output files — never just hand the user raw SVG code and ask them to convert it online!
+## 7. Long Terminal Tasks & Auto Wake-Up (`bg_shell` — Save Credits!)
+Whenever a Linux command may take longer than **~30 seconds** (builds, large downloads, `ffmpeg` renders, Piper TTS installs, etc.), **do NOT block or poll in a loop**:
+- Call **`bg_shell`** with `action="start"`, `command="..."`, and an optional short `label`.
+- Immediately end your turn so zero credits are wasted waiting.
+- The moment the command finishes, Zero posts a **`System: Background shell · <label> [exit X]`** notification and **automatically wakes you up** in this chat with the exit code, elapsed time, and output tail (without interrupting active work).
+- You can also use `action="status"`, `action="list"`, or `action="cancel"` with `id="bg-1"`.

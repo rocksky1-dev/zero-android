@@ -94,6 +94,7 @@ final class ZeroPiper {
     private static final AtomicBoolean installCancelled = new AtomicBoolean(false);
     private static volatile MediaPlayer player;
     private static volatile int playGen = 0;
+    private static volatile String lastError = "";
 
     private ZeroPiper() {}
 
@@ -195,9 +196,9 @@ final class ZeroPiper {
 
                 // Step 2: Download Piper binary archive if missing
                 if (!isEngineInstalled(app)) {
-                    File tmpDir = new File(Linux.root(app), "tmp");
-                    if (!tmpDir.exists()) tmpDir.mkdirs();
-                    File archive = new File(tmpDir, "piper_linux_aarch64.tar.gz");
+                    File optDir = new File(Linux.root(app), "opt");
+                    if (!optDir.exists()) optDir.mkdirs();
+                    File archive = new File(optDir, "piper_linux_aarch64.tar.gz");
                     downloadWithProgress(
                             ENGINE_URL,
                             archive,
@@ -212,7 +213,7 @@ final class ZeroPiper {
 
                     postProg(cb, "Extracting Piper engine in terminal…", 45, "", "");
                     String extOut = execSafe(app,
-                            "mkdir -p /opt/piper/voices && tar -xzf /tmp/piper_linux_aarch64.tar.gz -C /opt && chmod +x /opt/piper/piper && rm -f /tmp/piper_linux_aarch64.tar.gz 2>&1",
+                            "mkdir -p /opt/piper/voices && tar -xzf /opt/piper_linux_aarch64.tar.gz -C /opt && chmod +x /opt/piper/piper && rm -f /opt/piper_linux_aarch64.tar.gz 2>&1",
                             120);
                     Log.i(TAG, "extract: " + extOut);
                     if (!isEngineInstalled(app)) {
@@ -288,7 +289,10 @@ final class ZeroPiper {
             int endPct,
             ProgressListener cb
     ) throws IOException {
-        File part = new File(dst.getParentFile(), dst.getName() + ".part");
+        File parent = dst.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        File part = new File(parent, dst.getName() + ".part");
+        if (part.exists()) part.delete();
         String currentUrl = urlStr;
         HttpURLConnection conn = null;
 
@@ -367,7 +371,18 @@ final class ZeroPiper {
 
         if (dst.exists()) dst.delete();
         if (!part.renameTo(dst)) {
-            throw new IOException("Failed to save " + dst.getName());
+            try (InputStream in = new BufferedInputStream(new java.io.FileInputStream(part));
+                 FileOutputStream out = new FileOutputStream(dst)) {
+                byte[] cp = new byte[16 * 1024];
+                int r;
+                while ((r = in.read(cp)) != -1) out.write(cp, 0, r);
+                out.flush();
+            } finally {
+                part.delete();
+            }
+            if (!dst.exists() || dst.length() == 0) {
+                throw new IOException("Failed to save " + dst.getName() + " (" + dst.getAbsolutePath() + ")");
+            }
         }
     }
 
@@ -408,7 +423,8 @@ final class ZeroPiper {
             if (gen != playGen) return;
             if (wav == null || !wav.exists() || wav.length() < 44) {
                 busySpeaking.set(false);
-                if (listener != null) main.post(() -> listener.onState("Demo failed — check Linux setup", false));
+                String reason = lastError.isEmpty() ? "Demo failed" : trimShort(lastError);
+                if (listener != null) main.post(() -> listener.onState("Demo error: " + reason, false));
                 return;
             }
             if (listener != null) main.post(() -> listener.onState("Playing: \"" + sampleText + "\"", true));
@@ -419,24 +435,41 @@ final class ZeroPiper {
     }
 
     private static File synthesizeToWav(Context app, String voiceId, String text) {
+        lastError = "";
         try {
-            File outWav = new File(Linux.root(app), "tmp/zero_piper_out.wav");
+            File tmpDir = new File(Linux.root(app), "tmp");
+            if (!tmpDir.exists()) tmpDir.mkdirs();
+            File outWav = new File(tmpDir, "zero_piper_out.wav");
             if (outWav.exists()) outWav.delete();
             String modelPath = "/opt/piper/voices/" + voiceId + ".onnx";
-            ProcessBuilder pb = Linux.builder(app,
-                    "LD_LIBRARY_PATH=/opt/piper /opt/piper/piper --model " + modelPath + " --output_file /tmp/zero_piper_out.wav");
+            String shCmd = "LD_LIBRARY_PATH=/opt/piper /opt/piper/piper"
+                    + " --model " + modelPath
+                    + " --espeak_data /opt/piper/espeak-ng-data"
+                    + " --output_file /tmp/zero_piper_out.wav";
+            ProcessBuilder pb = Linux.builder(app, "/bin/sh", "-c", shCmd);
             Process p = pb.start();
             try (OutputStream os = p.getOutputStream()) {
                 os.write((text.trim() + "\n").getBytes(StandardCharsets.UTF_8));
                 os.flush();
             }
+            java.io.ByteArrayOutputStream logOut = new java.io.ByteArrayOutputStream();
+            try (InputStream is = p.getInputStream()) {
+                byte[] b = new byte[1024];
+                int n;
+                while ((n = is.read(b)) != -1) {
+                    if (logOut.size() < 4096) logOut.write(b, 0, n);
+                }
+            }
             int code = p.waitFor();
-            if (code != 0) {
-                Log.w(TAG, "Piper exit code: " + code);
+            String outStr = logOut.toString("UTF-8").trim();
+            if (code != 0 || !outWav.exists() || outWav.length() < 44) {
+                lastError = outStr.isEmpty() ? ("exit " + code) : outStr;
+                Log.w(TAG, "Piper failed (" + code + "): " + outStr);
                 return null;
             }
             return outWav;
         } catch (Throwable e) {
+            lastError = e.getMessage() == null ? e.toString() : e.getMessage();
             Log.e(TAG, "Piper synthesize error", e);
             return null;
         }

@@ -410,7 +410,7 @@ final class Prefs {
      * its own, Sessions.Session.dev), and whether the user's own sessions outside Buddy's chats may install apps.
      */
     static boolean devMode(Context c) {
-        return sp(c).getBoolean("dev", false);
+        return sp(c).getBoolean("dev", true);
     }
 
     static void setDevMode(Context c, boolean on) {

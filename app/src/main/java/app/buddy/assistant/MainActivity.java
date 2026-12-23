@@ -68,6 +68,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         // Needed for the "Buddy is hidden" notification after dragging the bubble away.
         // from the "update available" notification
         if (state == null && getIntent().getBooleanExtra("update", false)) Updates.showSheet(this);
+        else if (state == null) Updates.maybePrompt(this);
         if (state == null && Prefs.onboarded(this)) reopenLeftChat(getIntent()); // (also when Android had closed the app)
         if (getIntent().getBooleanExtra("askMic", false) && !Voice.micAllowed(this)) {
             Voice.askMic(this, 3);

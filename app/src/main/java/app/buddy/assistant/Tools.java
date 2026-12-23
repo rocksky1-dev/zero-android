@@ -394,6 +394,16 @@ final class Tools {
         t.put(tool("list_scheduled", "List the messages scheduled in this chat with schedule_message.", props()));
         t.put(tool("cancel_scheduled", "Cancel a message scheduled with schedule_message.",
                 props().put("id", strProp("Its id, from schedule_message or list_scheduled")), "id"));
+        t.put(tool("bg_shell",
+                "Run a long Linux terminal command in the background and automatically wake up in this chat with a "
+                        + "System notification (exit code + output tail) when it finishes. Use this for builds, "
+                        + "downloads, ffmpeg renders, package installs, or any task that may take >30 seconds so you "
+                        + "can end your turn and save credits instead of polling. Actions: start (default), status, list, cancel.",
+                props().put("action", strProp("start (default), status, list, or cancel"))
+                        .put("command", strProp("For action=start: shell command to run inside Linux (/bin/sh -c)"))
+                        .put("label", strProp("Optional short human label shown in the System notification"))
+                        .put("id", strProp("For status/cancel: job id returned by start (e.g. bg-1)"))
+                        .put("timeout_s", intProp("Optional timeout in seconds for start (default 1800, max 3600)"))));
         t.put(tool("phone_shell",
                 "(Needs Linux tools in this chat, and the user's switch Settings > Background mode > Phone commands) Run a "
                         + "command line on the phone itself, as Android's shell user (what `adb shell` gives): pm, am, "
@@ -746,6 +756,11 @@ final class Tools {
         // operating the phone waits
         // a phone command and a computer's don't use the screen: not "Using your phone", and the user's taps don't
         // pause them (they waited for a resume that had nothing to do with them)
+        if ("bg_shell".equals(name)) {
+            String held = svc.controlRevoked();
+            if (held != null) return text(held);
+            return text(ZeroBgShell.call(svc, McpServer.CALLER_CHAT.get(), a));
+        }
         if ("phone_shell".equals(name) || "run_on_computer".equals(name)) {
             String held = svc.controlRevoked(); // (only Stop holds them: not the phone's pause, nor the browser's)
             if (held != null) return text(held);
@@ -841,6 +856,8 @@ final class Tools {
                     if (!marks.isEmpty()) svc.runOnMain(() -> svc.marks().clear());
                 }
             }
+            case "bg_shell":
+                return text(ZeroBgShell.call(svc, McpServer.CALLER_CHAT.get(), a));
             case "phone_shell":
                 return text(phoneShell(a));
             case "point_out":
@@ -3115,7 +3132,7 @@ final class Tools {
                     .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs)).build();
             if (svc.paused()) return false; // the user took the phone since this call began
             svc.autoPauser().ownGesture(durationMs); // Buddy's own touch: not the user taking the phone
-            ZeroCursor.animate(svc, path.points, durationMs);
+            try { ZeroCursor.animate(svc, path.points, durationMs); } catch (Throwable ignored) {}
             boolean dispatched = svc.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
                 @Override
                 public void onCompleted(GestureDescription d) {

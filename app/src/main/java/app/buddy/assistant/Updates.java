@@ -45,20 +45,36 @@ public final class Updates extends BroadcastReceiver {
     private static final String API = "https://api.github.com/repos/rocksky1-dev/zero-android/releases/latest";
     private static final String CHANNEL = "updates", ACTION_MUTE = "app.buddy.assistant.MUTE_UPDATES";
     private static final int ID = 3;
-    private static final long DAY = 24 * 3600_000L;
+    private static final long CHECK_INTERVAL = 15 * 60_000L;
 
     /** The latest release. */
     static final class Release {
-        final String version, notes, apkUrl;
+        final String version, notes, apkUrl, sha;
+        final int code;
 
-        Release(String version, String notes, String apkUrl) {
+        Release(String version, String notes, String apkUrl, int code, String sha) {
             this.version = version;
             this.notes = notes;
             this.apkUrl = apkUrl;
+            this.code = code;
+            this.sha = sha == null ? "" : sha;
         }
 
         boolean newer() {
+            if (code > 0) return code > BuildInfo.VERSION_CODE;
             return compare(version, BuildInfo.VERSION) > 0;
+        }
+
+        String displayVersion() {
+            if (code > 0 && "latest".equalsIgnoreCase(version)) {
+                return BuildInfo.VERSION + " (build " + code + (sha.isEmpty() ? "" : " · " + sha) + ")";
+            }
+            return version;
+        }
+
+        String notifyKey() {
+            if (code > 0) return "code-" + code;
+            return version;
         }
     }
 
@@ -72,9 +88,18 @@ public final class Updates extends BroadcastReceiver {
             String url = a.optString("browser_download_url");
             if (a.optString("name").equalsIgnoreCase("Zero.apk") || a.optString("name").toLowerCase(java.util.Locale.ROOT).endsWith(".apk") && url.startsWith(REPO + "/releases/download/")) apk = url;
         }
-        String notes = rel.optString("body").trim();
+        String rawBody = rel.optString("body").trim();
+        int code = 0;
+        String sha = "";
+        java.util.regex.Matcher cm = java.util.regex.Pattern.compile("ZERO_CODE:(\\d+)").matcher(rawBody);
+        if (cm.find()) {
+            try { code = Integer.parseInt(cm.group(1)); } catch (NumberFormatException ignored) {}
+        }
+        java.util.regex.Matcher sm = java.util.regex.Pattern.compile("ZERO_SHA:([0-9a-fA-F]+)").matcher(rawBody);
+        if (sm.find()) sha = sm.group(1);
+        String notes = rawBody.replaceAll("<!--.*?-->", "").trim();
         if (notes.length() > 1200) notes = notes.substring(0, 1200) + "…";
-        return new Release(rel.optString("tag_name").replaceFirst("^v", ""), notes, apk);
+        return new Release(rel.optString("tag_name").replaceFirst("^v", ""), notes, apk, code, sha);
     }
 
     /** Result of {@link #install}: the installer is open, or Android's "allow installs" page is (then try again). */
@@ -141,17 +166,40 @@ public final class Updates extends BroadcastReceiver {
     static void maybeCheck(Context c) {
         if (!Prefs.updateNotices(c)) return;
         long now = System.currentTimeMillis();
-        if (now - Prefs.updateCheckedAt(c) < DAY) return;
+        if (now - Prefs.updateCheckedAt(c) < CHECK_INTERVAL) return;
         new Thread(() -> {
             try {
                 Release r = latest();
                 Prefs.setUpdateCheckedAt(c, now);
-                if (r.newer() && r.apkUrl != null && !r.version.equals(Prefs.updateNotified(c))) {
+                if (r.newer() && r.apkUrl != null && !r.notifyKey().equals(Prefs.updateNotified(c))) {
                     notify(c, r);
-                    Prefs.setUpdateNotified(c, r.version);
+                    Prefs.setUpdateNotified(c, r.notifyKey());
                 }
             } catch (Exception ignored) {
                 // offline: try again at the next check
+            }
+        }).start();
+    }
+
+    /** Checks GitHub on app open and shows the in-app update sheet + notification when a newer build is ready. */
+    static void maybePrompt(Activity a) {
+        if (Flavor.FDROID || !Prefs.updateNotices(a)) return;
+        long now = System.currentTimeMillis();
+        if (now - Prefs.updateCheckedAt(a) < CHECK_INTERVAL) return;
+        Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            try {
+                Release r = latest();
+                Prefs.setUpdateCheckedAt(a, now);
+                if (r.newer() && r.apkUrl != null && !r.notifyKey().equals(Prefs.updateNotified(a))) {
+                    notify(a, r);
+                    Prefs.setUpdateNotified(a, r.notifyKey());
+                    main.post(() -> {
+                        if (!a.isFinishing() && !a.isDestroyed()) sheet(a, r);
+                    });
+                }
+            } catch (Exception ignored) {
+                // offline: retry next open
             }
         }).start();
     }
@@ -169,7 +217,7 @@ public final class Updates extends BroadcastReceiver {
         String text = c.getString(R.string.update_notification_text, BuildInfo.VERSION);
         Notification n = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(c.getString(R.string.update_available_title, r.version))
+                .setContentTitle(c.getString(R.string.update_available_title, r.displayVersion()))
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open)
@@ -226,7 +274,7 @@ public final class Updates extends BroadcastReceiver {
 
     private static void sheet(Activity a, Release r) {
         LinearLayout c = column(a);
-        c.addView(title(a, a.getString(R.string.update_available_title, r.version), 18));
+        c.addView(title(a, a.getString(R.string.update_available_title, r.displayVersion()), 18));
         TextView sub = text(a, a.getString(R.string.update_sheet_text, BuildInfo.VERSION), 13, MUTED);
         sub.setPaddingRelative(0, dp(a, 4), 0, dp(a, 12));
         c.addView(sub);

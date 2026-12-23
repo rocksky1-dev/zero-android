@@ -221,7 +221,7 @@ final class OnPhonePanel {
                 TextView fn = text(a, gf.getName(), 13, TEXT);
                 fn.setTypeface(sans(a, 600));
                 tx.addView(fn);
-                tx.addView(text(a, ZeroLocalModels.formatBytes(gf.length()) + " • Tap to copy llama-server cmd", 11, MUTED));
+                tx.addView(text(a, ZeroLocalModels.formatBytes(gf.length()) + " • Ready in Model Selector (This phone) ✓", 11, OK));
                 fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView del = text(a, "✕", 14, 0xFFE11D48);
@@ -231,7 +231,7 @@ final class OnPhonePanel {
                     build();
                 });
                 fr.addView(del);
-                fr.setOnClickListener(v -> ZeroLocalModels.copyRunCommand(a, gf));
+                fr.setOnClickListener(v -> android.widget.Toast.makeText(a, "Ready in Chat → Model Selector → This phone!", android.widget.Toast.LENGTH_LONG).show());
 
                 LinearLayout.LayoutParams frp = full();
                 frp.topMargin = dp(a, 8);
@@ -264,13 +264,14 @@ final class OnPhonePanel {
             qTitle.setTypeface(sans(a, 600));
             qn.addView(qTitle);
             if (haveQ) {
-                qn.addView(text(a, "Downloaded • Tap Copy cmd to run", 12, OK));
+                qn.addView(text(a, "Ready in Model Selector (This phone) ✓", 12, OK));
             }
             qh.addView(qn, weight1());
-            Button qb = button(a, haveQ ? "Copy cmd" : a.getString(R.string.onphone_download), !haveQ);
+            Button qb = button(a, haveQ ? "Use in Chat" : a.getString(R.string.onphone_download), true);
             qb.setOnClickListener(v -> {
                 if (haveQ) {
-                    ZeroLocalModels.copyRunCommand(a, savedQ);
+                    android.widget.Toast.makeText(a, "Ready in Chat → Model Selector → This phone!", android.widget.Toast.LENGTH_LONG).show();
+                    a.finish();
                 } else {
                     ZeroLocalModels.showPresetDownloadDialog(a,
                             "Qwen2.5-Coder 1.5B Abliterated", qUrl, qFile, qSize, this::build);
