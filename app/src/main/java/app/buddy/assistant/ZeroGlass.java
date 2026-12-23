@@ -72,7 +72,7 @@ final class ZeroGlass {
 
     /** Composer pill matching the sculpted frosted glass input bar. */
     static Drawable composerPill(Context c) {
-        return glassSurface(c, 28);
+        return glassSurface(c, 36);
     }
 
     /** Grouped list card surface in frosted glass. */

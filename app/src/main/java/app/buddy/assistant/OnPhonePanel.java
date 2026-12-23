@@ -270,7 +270,7 @@ final class OnPhonePanel {
                     build();
                 });
                 fr.addView(del);
-                fr.setOnClickListener(v -> android.widget.Toast.makeText(a, "Ready in Chat → Model Selector → This phone!", android.widget.Toast.LENGTH_LONG).show());
+                fr.setOnClickListener(v -> android.widget.Toast.makeText(a, engineOk ? "Ready in Chat → Model Selector → This phone!" : "Tap Download Engine above first!", android.widget.Toast.LENGTH_LONG).show());
 
                 LinearLayout.LayoutParams frp = full();
                 frp.topMargin = dp(a, 8);

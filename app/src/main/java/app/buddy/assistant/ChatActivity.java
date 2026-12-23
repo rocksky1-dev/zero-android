@@ -546,15 +546,70 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         trayScroll.setVisibility(View.GONE);
         root.addView(trayScroll, full());
 
-        // the message box: the text on top, and under it a bar with attach, the model chip, live voice, the mic and send
+        // Frosted glass capsule composer: circular '+' button on left, stacked input + model chip in center,
+        // purple Live circle + blue Mic/Send circle on right.
         pill = column(this);
+        pill.setBackground(ZeroGlass.composerPill(this));
+        pill.setElevation(dp(this, DARK ? 4 : 8));
+        pill.setPaddingRelative(dp(this, 8), dp(this, 8), dp(this, 8), dp(this, 8));
+
+        // Active skill pill attached via Attach (+) -> Skills
+        skillPillBar = row(this);
+        skillPillBar.setGravity(Gravity.CENTER_VERTICAL);
+        skillPillBar.setPaddingRelative(dp(this, 6), 0, dp(this, 6), dp(this, 4));
+        skillPillBar.setVisibility(View.GONE);
+        pill.addView(skillPillBar, full());
+
+        // a quoted message waits above the capsule row until sent or taken away
+        quoting = new Ui.Quoting(this);
+        LinearLayout.LayoutParams qbp = full();
+        qbp.setMargins(dp(this, 8), dp(this, 2), dp(this, 8), dp(this, 4));
+        pill.addView(quoting.view, qbp);
+
         LinearLayout bar = row(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setPaddingRelative(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4));
-        ImageButton attach = iconButton(this, R.drawable.ms_attach_file, getString(R.string.chat_attach_description), MUTED);
-        attach.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)));
+
+        // Left: circular frosted '+' button (replaces attach paperclip)
+        ImageButton attach = new ImageButton(this);
+        attach.setImageResource(R.drawable.ms_add);
+        attach.setContentDescription(getString(R.string.chat_attach_description));
+        attach.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        attach.setPadding(dp(this, 10), dp(this, 10), dp(this, 10), dp(this, 10));
+        android.graphics.drawable.GradientDrawable plusBg = new android.graphics.drawable.GradientDrawable();
+        plusBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        plusBg.setColor(DARK ? 0x26FFFFFF : 0xCCEEF4FF);
+        plusBg.setStroke(Math.max(1, dp(this, 1)), DARK ? 0x40FFFFFF : 0xFFFFFFFF);
+        attach.setBackground(plusBg);
+        attach.setColorFilter(DARK ? 0xFFF1F5F9 : 0xFF1E3A5F);
+        attach.setElevation(dp(this, 2));
+        LinearLayout.LayoutParams atp = new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44));
+        atp.setMarginEnd(dp(this, 10));
+        attach.setLayoutParams(atp);
         attach.setOnClickListener(v -> attachSheet());
-        // a chat with a team: who the message goes to (the leader alone unless more are ticked), a tap to pick
+        bar.addView(attach);
+        attachButton = attach;
+
+        // Center: vertical stack with input on top and rounded model chip below
+        LinearLayout center = column(this);
+        RichEditText field = new RichEditText(this);
+        Ui.caret(field);
+        field.onImages(this::addFiles);
+        input = field;
+        input.setHint(getString(R.string.chat_input_hint, hintName()));
+        input.setHintTextColor(DARK ? 0x99CBD5E1 : 0xFF475569);
+        input.setTextColor(TEXT);
+        input.setTextSize(15);
+        input.setTypeface(sans(this, 500));
+        input.setMaxLines(5);
+        input.setBackground(null);
+        input.setPaddingRelative(dp(this, 2), dp(this, 2), dp(this, 6), dp(this, 4));
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+        center.addView(input, full());
+
+        LinearLayout metaRow = row(this);
+        metaRow.setGravity(Gravity.CENTER_VERTICAL);
+        // a chat with a team: who the message goes to
         toChip = row(this);
         toChip.setGravity(Gravity.CENTER_VERTICAL);
         toChip.setBackground(rounded(this, CARD2, 18));
@@ -569,108 +624,87 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 renderTeam();
             });
         });
-        LinearLayout.LayoutParams tcp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 36));
-        tcp.setMarginStart(dp(this, 2));
-        bar.addView(toChip, tcp);
-        // agent · model · effort: tap to change (it shortens its text when the bar has little room)
+        LinearLayout.LayoutParams tcp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 28));
+        tcp.setMarginEnd(dp(this, 4));
+        metaRow.addView(toChip, tcp);
+
+        // rounded model pill chip directly under input (like "big-pickle v")
         LinearLayout chip = chip(this, "");
         chipText = (TextView) chip.getChildAt(0);
-        chip.setOnClickListener(v -> { // 3-option clean source selector: OpenCode / Own API / LM Studio
+        chip.setPaddingRelative(dp(this, 10), dp(this, 3), dp(this, 8), dp(this, 3));
+        chip.setOnClickListener(v -> {
             if (Auto.applies(this, ses)) autoSheet();
             else chooseModelSource();
         });
         FrameLayout chipBox = new FrameLayout(this);
         chipBox.addView(chip, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.START));
-        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        cbp.setMarginStart(dp(this, 2));
-        cbp.setMarginEnd(dp(this, 6));
-        // While the mic is held, "‹ Slide to cancel" shows here, by the thumb
         heldBox = chipBox;
         modelChipView = chip;
-        bar.addView(chipBox, cbp);
-        bar.addView(attach); // Right of the model chip
-        attachButton = attach;
-        ManualMic.animateRow(bar); // (Send comes and goes smoothly)
-        pill.setBackground(ZeroGlass.composerPill(this));
-        pill.setElevation(dp(this, DARK ? 4 : 6));
-        RichEditText field = new RichEditText(this);
-        Ui.caret(field);
-        field.onImages(this::addFiles); // pasted, or from the keyboard's clipboard (issue #6)
-        input = field;
-        input.setHint(getString(R.string.chat_input_hint, hintName()));
-        input.setHintTextColor(MUTED);
-        input.setTextColor(TEXT);
-        input.setTextSize(15);
-        input.setTypeface(sans(this, 400));
-        input.setMaxLines(6);
-        input.setBackground(null);
-        input.setPaddingRelative(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 4));
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
-        // a quoted message waits above the text, in a box of its own, until sent or taken away
-        quoting = new Ui.Quoting(this);
-        LinearLayout.LayoutParams qbp = full();
-        qbp.setMargins(dp(this, 8), dp(this, 6), dp(this, 6), 0);
-        pill.addView(quoting.view, qbp);
-        pill.addView(input, full());
+        metaRow.addView(chipBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        center.addView(metaRow, full());
+        bar.addView(center, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ManualMic.animateRow(bar);
+
+        // Right: purple Live headphones circle
         live = new ImageButton(this);
         live.setImageResource(R.drawable.ic_zero_headphones);
         live.setContentDescription("Zero Live Mode");
         live.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        live.setPadding(dp(this, 9), dp(this, 9), dp(this, 9), dp(this, 9));
+        live.setPadding(dp(this, 10), dp(this, 10), dp(this, 10), dp(this, 10));
         android.graphics.drawable.GradientDrawable liveBg = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF2F7BFF, 0xFF8B5CF6});
+                new int[]{0xFF7C5CFC, 0xFF6366F1});
         liveBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        liveBg.setStroke(Math.max(1, dp(this, 1)), 0xCCFFFFFF);
         live.setBackground(liveBg);
         live.setColorFilter(android.graphics.Color.WHITE);
         live.setElevation(dp(this, 4));
-        LinearLayout.LayoutParams lvp = new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40));
+        LinearLayout.LayoutParams lvp = new LinearLayout.LayoutParams(dp(this, 42), dp(this, 42));
+        lvp.setMarginStart(dp(this, 6));
         lvp.setMarginEnd(dp(this, 6));
         live.setLayoutParams(lvp);
         live.setOnClickListener(v -> startActivity(new Intent(this, ZeroLiveActivity.class)));
         live.setVisibility(View.VISIBLE);
         bar.addView(live);
-        // The language the mic listens for, beside it (a tap: the language sheet), with two or more;
-        // holding the mic records now (ManualMic)
+
+        // Optional language chip (shown only when 2+ voice languages are configured)
         langChip = monoText(this, "", 10, MUTED);
         langChip.setGravity(Gravity.CENTER);
         langChip.setPaddingRelative(dp(this, 4), 0, dp(this, 2), 0);
-        langChip.setMinWidth(dp(this, 40)); // (as wide as the row's other buttons, for the finger)
+        langChip.setMinWidth(dp(this, 36));
         langChip.setBackgroundResource(ripple(this, true));
         langChip.setOnClickListener(v -> languageSheet());
-        LinearLayout.LayoutParams lcp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 40));
-        bar.addView(langChip, lcp);
+        bar.addView(langChip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 40)));
+
+        // Rightmost: blue circular Mic / Send button
         mic = button(this, "", false);
         mic.setContentDescription(getString(R.string.chat_talk));
         mic.setOnClickListener(v -> manualMic.tap());
-        // Chats deleted meanwhile: their mics, parked when their screens went, and their kept boxes go
         java.util.HashSet<String> ids = new java.util.HashSet<>(MICS.keySet());
-        // (only once every chat's file was read: one that failed to load keeps its draft)
         if (hub.sessions.complete) ids.addAll(KEPT.keySet());
         for (String id : ids) if (hub.sessions.find(id) == null) forget(id);
-        // This chat's recording, paused when its screen was left (back), goes on here
         ManualMic was = MICS.get(ses.id);
         if (was != null && was != manualMic && was.active()) {
             was.rehost(manualMic.host());
             manualMic = was;
         }
         MICS.put(ses.id, manualMic);
-        micHost = manualMic.host(); // (this screen's, now)
+        micHost = manualMic.host();
         manualMic.attach(mic);
-        LinearLayout.LayoutParams mcp = new LinearLayout.LayoutParams(dp(this, 46), dp(this, 46)); // a bit bigger than Send
-        mcp.setMarginEnd(dp(this, 4));
+        LinearLayout.LayoutParams mcp = new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44));
         bar.addView(mic, mcp);
         micIdle();
+
         send = new ImageButton(this);
         send.setImageResource(R.drawable.ms_arrow_upward);
         send.setContentDescription(getString(R.string.chat_send));
         send.setScaleType(ImageView.ScaleType.CENTER);
         send.setOnClickListener(v -> send());
-        LinearLayout.LayoutParams snp = new LinearLayout.LayoutParams(dp(this, 46), dp(this, 46)); // (in the mic's place)
-        snp.setMarginEnd(dp(this, 4));
+        LinearLayout.LayoutParams snp = new LinearLayout.LayoutParams(dp(this, 44), dp(this, 44));
         bar.addView(send, snp);
+
         pill.addView(bar, full());
         composerRow = bar;
         input.addTextChangedListener(new TextWatcher() {
@@ -1280,7 +1314,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         sentAt = android.os.SystemClock.uptimeMillis(); // (its message shows, wherever the user was reading)
         // (files in Linux tools stay chips on the message; the agent gets their paths with it)
         // (a member's own chat: as a message ticked for it in the team's chat; a team's chat: to the ones ticked)
-        String err = hub.sendFromUser(ses, text, pending, new java.util.ArrayList<>(pendingLinux), new java.util.ArrayList<>(sendTo));
+        String outgoing = activeSkill != null ? ZeroSkillPicker.wrapPrompt(activeSkill, text) : text;
+        String err = hub.sendFromUser(ses, outgoing, pending, new java.util.ArrayList<>(pendingLinux), new java.util.ArrayList<>(sendTo));
         if (err != null) {
             Toast.makeText(this, err, Toast.LENGTH_LONG).show();
             return;
@@ -4237,6 +4272,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     /** The composer's row of buttons, under its text. */
     private View composerRow;
     private View attachButton, modelChipView;
+    private ZeroSkillPicker.SkillItem activeSkill;
+    private LinearLayout skillPillBar;
 
     private ManualMic manualMic = new ManualMic(new ManualMic.Host() {
         @Override
@@ -5001,6 +5038,32 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
 
     // --------------------------------------------------------- attachments
 
+    private void setActiveSkill(ZeroSkillPicker.SkillItem item) {
+        activeSkill = item;
+        if (skillPillBar == null) return;
+        skillPillBar.removeAllViews();
+        if (item == null) {
+            skillPillBar.setVisibility(View.GONE);
+            return;
+        }
+        LinearLayout sp = row(this);
+        sp.setGravity(Gravity.CENTER_VERTICAL);
+        sp.setPaddingRelative(dp(this, 8), dp(this, 4), dp(this, 6), dp(this, 4));
+        sp.setBackground(rounded(this, DARK ? item.bgDark : item.bgLight, 14));
+        sp.addView(icon(this, item.iconRes, item.fgColor, 15),
+                new LinearLayout.LayoutParams(dp(this, 15), dp(this, 15)));
+        TextView lbl = text(this, item.title, 12, item.fgColor);
+        lbl.setTypeface(sans(this, 600));
+        lbl.setPaddingRelative(dp(this, 6), 0, dp(this, 6), 0);
+        sp.addView(lbl);
+        TextView rm = text(this, "✕", 11, item.fgColor);
+        rm.setPaddingRelative(dp(this, 4), 0, dp(this, 4), 0);
+        rm.setOnClickListener(v -> setActiveSkill(null));
+        sp.addView(rm);
+        skillPillBar.addView(sp, wrap());
+        skillPillBar.setVisibility(View.VISIBLE);
+    }
+
     private void attachSheet() {
         LinearLayout c = column(this);
         TextView h = title(this, getString(R.string.chat_attach), 18);
@@ -5008,12 +5071,14 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         c.addView(h);
         final Dialog[] d = new Dialog[1];
         Object[][] opts = {
-                {R.drawable.ms_photo_camera, getString(R.string.chat_attach_camera), getString(R.string.chat_attach_camera_sub)},
-                {R.drawable.ms_image, getString(R.string.chat_attach_photos), getString(R.string.chat_attach_photos_sub)},
+                {R.drawable.ms_photo_camera, getString(R.string.chat_attach_camera), getString(R.string.chat_attach_camera_sub), ACCENT_SOFT, ACCENT_TEXT},
+                {R.drawable.ms_image, getString(R.string.chat_attach_photos), getString(R.string.chat_attach_photos_sub), ACCENT_SOFT, ACCENT_TEXT},
                 // with Linux tools on, a file too big to attach goes straight to the chat's Linux folder (issue #76):
                 // one way to add a file, whatever its size
                 {R.drawable.ms_description, getString(R.string.chat_attach_files), getString(linuxFiles()
-                        ? R.string.chat_attach_files_linux_sub : R.string.chat_attach_files_sub)},
+                        ? R.string.chat_attach_files_linux_sub : R.string.chat_attach_files_sub), ACCENT_SOFT, ACCENT_TEXT},
+                {R.drawable.ms_auto_awesome, "Skills", "Use powerful tools and skills", DARK ? 0x33A855F7 : 0xFFF3E8FF, 0xFF9333EA},
+                {R.drawable.ms_memory, "MCP", "Connect with MCP servers", DARK ? 0x330EA5E9 : 0xFFE0F2FE, 0xFF0284C7},
         };
         for (int i = 0; i < opts.length; i++) {
             final int which = i;
@@ -5021,8 +5086,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
             r.setPaddingRelative(dp(this, 4), dp(this, 12), dp(this, 4), dp(this, 12));
             r.setBackgroundResource(ripple(this, false));
             FrameLayout ic = new FrameLayout(this);
-            ic.setBackground(rounded(this, ACCENT_SOFT, 12));
-            ic.addView(icon(this, (Integer) opts[i][0], ACCENT_TEXT, 22),
+            ic.setBackground(rounded(this, (Integer) opts[i][3], 20));
+            ic.addView(icon(this, (Integer) opts[i][0], (Integer) opts[i][4], 22),
                     new FrameLayout.LayoutParams(dp(this, 22), dp(this, 22), Gravity.CENTER));
             r.addView(ic, new LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)));
             LinearLayout t = column(this);
@@ -5032,7 +5097,9 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
             r.addView(t, weight1());
             r.setOnClickListener(v -> {
                 d[0].dismiss();
-                pick(which);
+                if (which == 3) ZeroSkillPicker.show(this, this::setActiveSkill);
+                else if (which == 4) ZeroMcpPicker.show(this);
+                else pick(which);
             });
             c.addView(r, full());
         }

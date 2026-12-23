@@ -1,0 +1,190 @@
+package app.buddy.assistant;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.util.Base64;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+/**
+ * OAuth 2.0 + PKCE (S256) flow for Google Drive, Gmail, and YouTube.
+ * Uses the user's own Google OAuth Client ID (Android / public client — no client secret needed)
+ * with redirect URI: app.zero.shivam://oauth
+ */
+final class ZeroOAuth {
+    static final String REDIRECT_URI = "app.zero.shivam://oauth";
+    private static final String PREFS = "zero_oauth_prefs";
+    private static final String GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+    private static final String GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+
+    private ZeroOAuth() {
+    }
+
+    static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static String googleClientId(Context c) {
+        return sp(c).getString("google_client_id", "").trim();
+    }
+
+    static void setGoogleClientId(Context c, String clientId) {
+        sp(c).edit().putString("google_client_id", clientId == null ? "" : clientId.trim()).apply();
+    }
+
+    static boolean isGoogleService(String id) {
+        return "gdrive".equals(id) || "gmail".equals(id) || "youtube".equals(id);
+    }
+
+    static String scopeFor(String id) {
+        switch (id) {
+            case "gdrive":
+                return "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
+            case "gmail":
+                return "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send";
+            case "youtube":
+                return "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl";
+            default:
+                return "openid email";
+        }
+    }
+
+    static void startGoogleLogin(Activity a, String serviceId, String mcpUrl, String clientId) {
+        if (clientId == null || clientId.trim().isEmpty()) {
+            Toast.makeText(a, "Enter your Google OAuth Client ID first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        setGoogleClientId(a, clientId.trim());
+        try {
+            byte[] raw = new byte[32];
+            new SecureRandom().nextBytes(raw);
+            String verifier = Base64.encodeToString(raw, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            String challenge = Base64.encodeToString(hash, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            String state = serviceId + "_" + Long.toHexString(System.currentTimeMillis());
+
+            sp(a).edit()
+                    .putString("pending_service", serviceId)
+                    .putString("pending_url", mcpUrl == null ? "" : mcpUrl.trim())
+                    .putString("pending_verifier", verifier)
+                    .putString("pending_state", state)
+                    .apply();
+
+            String authUrl = GOOGLE_AUTH
+                    + "?response_type=code"
+                    + "&client_id=" + enc(clientId.trim())
+                    + "&redirect_uri=" + enc(REDIRECT_URI)
+                    + "&scope=" + enc(scopeFor(serviceId))
+                    + "&access_type=offline"
+                    + "&prompt=consent"
+                    + "&code_challenge=" + enc(challenge)
+                    + "&code_challenge_method=S256"
+                    + "&state=" + enc(state);
+
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)));
+        } catch (Throwable e) {
+            Toast.makeText(a, "OAuth start error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Handles app.zero.shivam://oauth?code=...&state=... callback in MainActivity. */
+    static boolean handleRedirect(Activity a, Intent intent) {
+        if (intent == null || intent.getData() == null) return false;
+        Uri u = intent.getData();
+        if (!"app.zero.shivam".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return false;
+
+        String err = u.getQueryParameter("error");
+        if (err != null && !err.isEmpty()) {
+            Toast.makeText(a, "OAuth cancelled: " + err, Toast.LENGTH_LONG).show();
+            return true;
+        }
+        String code = u.getQueryParameter("code");
+        String state = u.getQueryParameter("state");
+        SharedPreferences prefs = sp(a);
+        String expectedState = prefs.getString("pending_state", "");
+        String serviceId = prefs.getString("pending_service", "");
+        String verifier = prefs.getString("pending_verifier", "");
+        String mcpUrl = prefs.getString("pending_url", "");
+        String clientId = googleClientId(a);
+
+        if (code == null || code.isEmpty() || serviceId.isEmpty() || !expectedState.equals(state)) {
+            Toast.makeText(a, "Invalid OAuth callback.", Toast.LENGTH_LONG).show();
+            return true;
+        }
+
+        final Context app = a.getApplicationContext();
+        Toast.makeText(a, "Completing " + serviceId + " login…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String body = "grant_type=authorization_code"
+                        + "&code=" + enc(code)
+                        + "&client_id=" + enc(clientId)
+                        + "&redirect_uri=" + enc(REDIRECT_URI)
+                        + "&code_verifier=" + enc(verifier);
+                HttpURLConnection conn = (HttpURLConnection) new URL(GOOGLE_TOKEN).openConnection();
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(20000);
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+                InputStream is = conn.getResponseCode() < 400 ? conn.getInputStream() : conn.getErrorStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while (is != null && (n = is.read(buf)) != -1) out.write(buf, 0, n);
+                String resp = out.toString("UTF-8");
+                if (conn.getResponseCode() >= 400) {
+                    throw new RuntimeException(resp);
+                }
+                JSONObject json = new JSONObject(resp);
+                String accessToken = json.optString("access_token", "");
+                String refreshToken = json.optString("refresh_token", "");
+                if (accessToken.isEmpty()) throw new RuntimeException("No access_token returned.");
+
+                Secrets.put(app, "oauth_access_" + serviceId, accessToken);
+                if (!refreshToken.isEmpty()) {
+                    Secrets.put(app, "oauth_refresh_" + serviceId, refreshToken);
+                }
+                if (!mcpUrl.isEmpty() && McpServers.addressOk(mcpUrl)) {
+                    McpServers.S srv = McpServers.find(serviceId);
+                    if (srv == null) srv = new McpServers.S(serviceId);
+                    srv.url = mcpUrl;
+                    srv.on = true;
+                    McpServers.save(app, srv, accessToken);
+                } else {
+                    Secrets.put(app, McpServers.secretName(serviceId), accessToken);
+                }
+                prefs.edit().remove("pending_state").remove("pending_verifier").apply();
+                a.runOnUiThread(() -> Toast.makeText(a, serviceId + " OAuth connected! ✓", Toast.LENGTH_LONG).show());
+            } catch (Throwable e) {
+                a.runOnUiThread(() -> Toast.makeText(a, "OAuth error: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }, "zero-oauth-exchange").start();
+        return true;
+    }
+
+    private static String enc(String s) {
+        try {
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (Exception e) {
+            return s;
+        }
+    }
+}
