@@ -27,6 +27,8 @@ import java.security.SecureRandom;
  */
 final class ZeroOAuth {
     static final String REDIRECT_URI = "app.zero.shivam://oauth";
+    static final String SIGNING_SHA1 = "13:D7:3E:EA:1D:80:0C:FF:FF:83:24:4D:3E:01:F6:EB:18:43:B8:4C";
+    static final String SIGNING_SHA256 = "FE:FD:AB:FA:F6:12:42:7F:37:A8:27:08:EA:3E:51:90:6D:A9:AB:E7:CD:C2:3A:3D:0F:35:46:CF:C2:CD:E2:97";
     private static final String PREFS = "zero_oauth_prefs";
     private static final String GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
     private static final String GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
