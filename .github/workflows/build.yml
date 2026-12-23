@@ -43,15 +43,15 @@ jobs:
       # so the APK is ALWAYS properly signed and installable (never "package appears invalid").
       - name: Configure APK signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.BUDDY_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.BUDDY_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.BUDDY_KEY_ALIAS }}
+          KEYSTORE_BASE64: ${{ secrets.ZERO_KEYSTORE_BASE64 || secrets.BUDDY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZERO_KEYSTORE_PASSWORD || secrets.BUDDY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ZERO_KEY_ALIAS || secrets.BUDDY_KEY_ALIAS }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "BUDDY_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "BUDDY_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "BUDDY_KEY_ALIAS=${KEY_ALIAS:-buddy}" >> "$GITHUB_ENV"
+            echo "BUDDY_KEY_ALIAS=${KEY_ALIAS:-zero}" >> "$GITHUB_ENV"
             echo "HAS_OFFICIAL_KEYSTORE=true" >> "$GITHUB_ENV"
             echo "Using repository signing keystore."
           else

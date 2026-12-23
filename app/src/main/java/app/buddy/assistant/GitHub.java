@@ -184,7 +184,7 @@ final class GitHub {
 
     private static void parseVersion(String s) {
         if (s == null) return;
-        Matcher m = Pattern.compile("gh version ([0-9]+\.[0-9]+(?:\.[0-9]+)?)").matcher(s);
+        Matcher m = Pattern.compile("gh version ([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)").matcher(s);
         if (m.find()) ghVersion = m.group(1);
     }
 

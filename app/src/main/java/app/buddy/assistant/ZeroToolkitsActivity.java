@@ -172,14 +172,14 @@ public class ZeroToolkitsActivity extends Screen {
             parts.add(new Part("jadx", "JADX decompiler", "≈45 MB", false, true,
                     "command -v jadx >/dev/null || [ -x /opt/jadx/bin/jadx ]",
                     "mkdir -p /opt/jadx && VER=$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r .tag_name | tr -d v) "
-                            + "&& curl -fsSL "https://github.com/skylot/jadx/releases/download/v${VER}/jadx-${VER}.zip" -o /tmp/jadx.zip "
+                            + "&& curl -fsSL \"https://github.com/skylot/jadx/releases/download/v${VER}/jadx-${VER}.zip\" -o /tmp/jadx.zip "
                             + "&& unzip -qo /tmp/jadx.zip -d /opt/jadx && ln -sf /opt/jadx/bin/jadx /usr/local/bin/jadx && rm -f /tmp/jadx.zip",
                     "rm -rf /opt/jadx /usr/local/bin/jadx"));
             parts.add(new Part("apktool", "apktool", "≈16 MB", false, true,
                     "command -v apktool >/dev/null || [ -f /opt/apktool/apktool.jar ]",
                     "mkdir -p /opt/apktool && VER=$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r .tag_name | tr -d v) "
-                            + "&& curl -fsSL "https://github.com/iBotPeaches/Apktool/releases/download/v${VER}/apktool_${VER}.jar" -o /opt/apktool/apktool.jar "
-                            + "&& printf '#!/bin/sh\nexec java -jar /opt/apktool/apktool.jar "$@"\n' > /usr/local/bin/apktool && chmod +x /usr/local/bin/apktool",
+                            + "&& curl -fsSL \"https://github.com/iBotPeaches/Apktool/releases/download/v${VER}/apktool_${VER}.jar\" -o /opt/apktool/apktool.jar "
+                            + "&& printf '#!/bin/sh\\nexec java -jar /opt/apktool/apktool.jar \"$@\"\\n' > /usr/local/bin/apktool && chmod +x /usr/local/bin/apktool",
                     "rm -rf /opt/apktool /usr/local/bin/apktool"));
             parts.add(new Part("adb", "adb (android-tools)", "≈10 MB", true, false,
                     "command -v adb >/dev/null",
@@ -207,7 +207,7 @@ public class ZeroToolkitsActivity extends Screen {
                     Linux.apk(300) + "add -q gradle" + cleanup,
                     Linux.apk(120) + "del gradle"));
             parts.add(new Part("sdk", "Android SDK cmdline-tools", "≈150 MB", false, true,
-                    "[ -x /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ] || [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]",
+                    "[ -x /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ] || [ -x \"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager\" ]",
                     "mkdir -p /root/android-sdk/cmdline-tools && curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmd.zip "
                             + "&& unzip -qo /tmp/cmd.zip -d /tmp/cmd_ex && rm -rf /root/android-sdk/cmdline-tools/latest "
                             + "&& mv /tmp/cmd_ex/cmdline-tools /root/android-sdk/cmdline-tools/latest && rm -rf /tmp/cmd.zip /tmp/cmd_ex "

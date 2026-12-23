@@ -18,7 +18,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.buddy.assistant"
+        applicationId = "app.zero.shivam"
         minSdk = 30
         targetSdk = 36
         versionCode = appVersionCode
@@ -27,14 +27,14 @@ android {
 
     // Release signing comes from environment variables (set as GitHub Actions secrets).
     // Without them, assembleRelease produces an unsigned APK.
-    val keystorePath = System.getenv("BUDDY_KEYSTORE")
+    val keystorePath = System.getenv("ZERO_KEYSTORE") ?: System.getenv("BUDDY_KEYSTORE")
     signingConfigs {
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("BUDDY_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("BUDDY_KEY_ALIAS") ?: "buddy"
-                keyPassword = System.getenv("BUDDY_KEY_PASSWORD") ?: System.getenv("BUDDY_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("ZERO_KEYSTORE_PASSWORD") ?: System.getenv("BUDDY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ZERO_KEY_ALIAS") ?: System.getenv("BUDDY_KEY_ALIAS") ?: "buddy"
+                keyPassword = System.getenv("ZERO_KEY_PASSWORD") ?: System.getenv("ZERO_KEYSTORE_PASSWORD") ?: System.getenv("BUDDY_KEY_PASSWORD") ?: System.getenv("BUDDY_KEYSTORE_PASSWORD")
             }
         }
     }
