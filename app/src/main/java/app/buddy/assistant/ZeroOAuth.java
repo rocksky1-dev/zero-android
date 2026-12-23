@@ -26,6 +26,7 @@ import java.security.SecureRandom;
  * with redirect URI: app.zero.shivam://oauth
  */
 final class ZeroOAuth {
+    static final String DEFAULT_GOOGLE_CLIENT_ID = "467423766410-sel2kcgka8a5fd225g82qlmm88l7ao4u.apps.googleusercontent.com";
     static final String REDIRECT_URI = "app.zero.shivam://oauth";
     static final String SIGNING_SHA1 = "13:D7:3E:EA:1D:80:0C:FF:FF:83:24:4D:3E:01:F6:EB:18:43:B8:4C";
     static final String SIGNING_SHA256 = "FE:FD:AB:FA:F6:12:42:7F:37:A8:27:08:EA:3E:51:90:6D:A9:AB:E7:CD:C2:3A:3D:0F:35:46:CF:C2:CD:E2:97";
@@ -41,7 +42,23 @@ final class ZeroOAuth {
     }
 
     static String googleClientId(Context c) {
-        return sp(c).getString("google_client_id", "").trim();
+        String saved = sp(c).getString("google_client_id", "").trim();
+        return saved.isEmpty() ? DEFAULT_GOOGLE_CLIENT_ID : saved;
+    }
+
+    static boolean isGoogleConnected(Context c, String serviceId) {
+        try {
+            String tok = Secrets.get(c, "oauth_access_" + serviceId);
+            return tok != null && !tok.trim().isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static void disconnectGoogle(Context c, String serviceId) {
+        try { Secrets.put(c, "oauth_access_" + serviceId, ""); } catch (Throwable ignored) {}
+        try { Secrets.put(c, "oauth_refresh_" + serviceId, ""); } catch (Throwable ignored) {}
+        try { McpServers.remove(c, serviceId); } catch (Throwable ignored) {}
     }
 
     static void setGoogleClientId(Context c, String clientId) {
@@ -66,11 +83,14 @@ final class ZeroOAuth {
     }
 
     static void startGoogleLogin(Activity a, String serviceId, String mcpUrl, String clientId) {
-        if (clientId == null || clientId.trim().isEmpty()) {
-            Toast.makeText(a, "Enter your Google OAuth Client ID first.", Toast.LENGTH_LONG).show();
-            return;
+        String resolvedId = (clientId == null || clientId.trim().isEmpty())
+                ? googleClientId(a) : clientId.trim();
+        if (resolvedId.isEmpty()) {
+            resolvedId = DEFAULT_GOOGLE_CLIENT_ID;
         }
-        setGoogleClientId(a, clientId.trim());
+        if (!resolvedId.equals(DEFAULT_GOOGLE_CLIENT_ID)) {
+            setGoogleClientId(a, resolvedId);
+        }
         try {
             byte[] raw = new byte[32];
             new SecureRandom().nextBytes(raw);
@@ -88,7 +108,7 @@ final class ZeroOAuth {
 
             String authUrl = GOOGLE_AUTH
                     + "?response_type=code"
-                    + "&client_id=" + enc(clientId.trim())
+                    + "&client_id=" + enc(resolvedId)
                     + "&redirect_uri=" + enc(REDIRECT_URI)
                     + "&scope=" + enc(scopeFor(serviceId))
                     + "&access_type=offline"

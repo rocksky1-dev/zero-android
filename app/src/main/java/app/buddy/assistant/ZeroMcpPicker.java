@@ -94,9 +94,12 @@ final class ZeroMcpPicker {
     private ZeroMcpPicker() {
     }
 
-    static boolean isConnected(ServerItem item) {
+    static boolean isConnected(Activity a, ServerItem item) {
         if ("github".equals(item.id)) {
             return false; // GitHub opens its own native status screen
+        }
+        if (ZeroOAuth.isGoogleService(item.id) && ZeroOAuth.isGoogleConnected(a, item.id)) {
+            return true;
         }
         McpServers.S s = McpServers.find(item.id);
         return s != null && s.on && !s.url.isEmpty();
@@ -220,7 +223,7 @@ final class ZeroMcpPicker {
     }
 
     private static View buildCard(Activity a, ServerItem item, Dialog[] parentSheet, Runnable refresh) {
-        boolean connected = isConnected(item);
+        boolean connected = isConnected(a, item);
 
         LinearLayout card = row(a);
         card.setGravity(Gravity.CENTER_VERTICAL);
@@ -294,11 +297,57 @@ final class ZeroMcpPicker {
         hdr.addView(h, weight1());
         c.addView(hdr, full());
 
-        TextView help = text(a, item.helpText, 13, MUTED);
+        boolean isGoogle = ZeroOAuth.isGoogleService(item.id);
+        boolean googleOk = isGoogle && ZeroOAuth.isGoogleConnected(a, item.id);
+
+        TextView help = text(a,
+                isGoogle
+                        ? (googleOk
+                            ? (item.name + " is connected via Google OAuth. You can use it directly or reconnect anytime.")
+                            : ("One-tap Google OAuth login — no API key or setup needed."))
+                        : item.helpText,
+                13, googleOk ? OK : MUTED);
         help.setPaddingRelative(0, dp(a, 6), 0, dp(a, 12));
         c.addView(help, full());
 
-        c.addView(sectionLabel(a, "MCP Server URL"), full());
+        final LinearLayout manualBox = column(a);
+        if (isGoogle) {
+            Button googleBtn = button(a, googleOk ? "Reconnect with Google" : "Continue with Google", true);
+            googleBtn.setOnClickListener(v -> {
+                ZeroOAuth.startGoogleLogin(a, item.id, existing != null ? existing.url : item.defaultUrl, ZeroOAuth.googleClientId(a));
+                if (d[0] != null) d[0].dismiss();
+            });
+            LinearLayout.LayoutParams gbp = full();
+            gbp.bottomMargin = dp(a, 8);
+            c.addView(googleBtn, gbp);
+
+            if (googleOk) {
+                Button dcBtn = button(a, "Disconnect " + item.name, false);
+                dcBtn.setOnClickListener(v -> {
+                    ZeroOAuth.disconnectGoogle(a, item.id);
+                    Toast.makeText(a, item.name + " disconnected", Toast.LENGTH_SHORT).show();
+                    if (d[0] != null) d[0].dismiss();
+                    if (onChanged != null) onChanged.run();
+                });
+                LinearLayout.LayoutParams dcp = full();
+                dcp.bottomMargin = dp(a, 8);
+                c.addView(dcBtn, dcp);
+            }
+
+            TextView advToggle = text(a, "Advanced (custom MCP URL / token) ▾", 12, ACCENT_TEXT);
+            advToggle.setTypeface(sans(a, 600));
+            advToggle.setGravity(Gravity.CENTER);
+            advToggle.setPaddingRelative(0, dp(a, 4), 0, dp(a, 8));
+            advToggle.setOnClickListener(v -> {
+                boolean show = manualBox.getVisibility() != View.VISIBLE;
+                manualBox.setVisibility(show ? View.VISIBLE : View.GONE);
+                advToggle.setText(show ? "Advanced (custom MCP URL / token) ▴" : "Advanced (custom MCP URL / token) ▾");
+            });
+            c.addView(advToggle, full());
+            manualBox.setVisibility(View.GONE);
+        }
+
+        manualBox.addView(sectionLabel(a, "MCP Server URL"), full());
         EditText urlIn = new EditText(a);
         urlIn.setHint("https://...");
         urlIn.setText(existing != null ? existing.url : item.defaultUrl);
@@ -310,9 +359,9 @@ final class ZeroMcpPicker {
         urlIn.setBackground(rounded(a, DARK ? 0x22FFFFFF : 0xFFF1F5FF, 12));
         LinearLayout.LayoutParams up = full();
         up.bottomMargin = dp(a, 10);
-        c.addView(urlIn, up);
+        manualBox.addView(urlIn, up);
 
-        c.addView(sectionLabel(a, item.keyLabel), full());
+        manualBox.addView(sectionLabel(a, item.keyLabel), full());
         EditText keyIn = new EditText(a);
         keyIn.setHint(existing != null ? "Leave blank to keep saved token" : item.keyHint);
         keyIn.setTextColor(TEXT);
@@ -324,37 +373,26 @@ final class ZeroMcpPicker {
         keyIn.setBackground(rounded(a, DARK ? 0x22FFFFFF : 0xFFF1F5FF, 12));
         LinearLayout.LayoutParams kp = full();
         kp.bottomMargin = dp(a, 14);
-        c.addView(keyIn, kp);
+        manualBox.addView(keyIn, kp);
 
-        if (ZeroOAuth.isGoogleService(item.id)) {
-            c.addView(sectionLabel(a, "Google OAuth Client ID (one-time)"), full());
+        if (isGoogle) {
+            manualBox.addView(sectionLabel(a, "Custom OAuth Client ID (optional)"), full());
             EditText cidIn = new EditText(a);
-            cidIn.setHint("xxxx.apps.googleusercontent.com");
+            cidIn.setHint("Default Zero Client ID built in");
             cidIn.setText(ZeroOAuth.googleClientId(a));
             cidIn.setTextColor(TEXT);
             cidIn.setHintTextColor(MUTED);
-            cidIn.setTextSize(13);
+            cidIn.setTextSize(12);
             cidIn.setSingleLine(true);
             cidIn.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 10));
             cidIn.setBackground(rounded(a, DARK ? 0x22FFFFFF : 0xFFF1F5FF, 12));
             LinearLayout.LayoutParams cp = full();
             cp.bottomMargin = dp(a, 6);
-            c.addView(cidIn, cp);
+            manualBox.addView(cidIn, cp);
 
             TextView redir = text(a, "Redirect URI: " + ZeroOAuth.REDIRECT_URI, 11, MUTED);
             redir.setPaddingRelative(0, 0, 0, dp(a, 8));
-            c.addView(redir, full());
-
-            Button googleBtn = button(a, "Sign in with Google (OAuth)", true);
-            googleBtn.setOnClickListener(v -> {
-                String u = urlIn.getText() == null ? "" : urlIn.getText().toString().trim();
-                String cid = cidIn.getText() == null ? "" : cidIn.getText().toString().trim();
-                ZeroOAuth.startGoogleLogin(a, item.id, u, cid);
-                if (d[0] != null) d[0].dismiss();
-            });
-            LinearLayout.LayoutParams gbp = full();
-            gbp.bottomMargin = dp(a, 10);
-            c.addView(googleBtn, gbp);
+            manualBox.addView(redir, full());
         }
 
         LinearLayout btns = row(a);
@@ -395,7 +433,8 @@ final class ZeroMcpPicker {
             }
         });
         btns.addView(save, new LinearLayout.LayoutParams(0, dp(a, 44), 1f));
-        c.addView(btns, full());
+        manualBox.addView(btns, full());
+        c.addView(manualBox, full());
 
         d[0] = bottomSheet(a, c);
         d[0].show();

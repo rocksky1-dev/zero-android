@@ -2,7 +2,10 @@ package app.buddy.assistant;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -12,24 +15,43 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 import static app.buddy.assistant.Ui.*;
 
 /**
  * Clean frosted Skills bottom-sheet picker opened from Attach (+) -> Skills.
- * Repo URLs are intentionally left blank until the user supplies their GitHub links.
+ * For repo-backed skills (Motion Graphics & Ultimate Coder): tapping '+' checks
+ * /opt/zero-skills/<id>/ and, if missing, shows a live progress bar while saving SKILL.md
+ * and cloning its GitHub repos straight through Zero's Linux terminal so the AI never has
+ * to waste turns installing them.
  */
 final class ZeroSkillPicker {
 
     interface OnSkillSelected {
         void onSelected(SkillItem item);
+    }
+
+    static final class RepoSpec {
+        final String folder;
+        final String url;
+
+        RepoSpec(String folder, String url) {
+            this.folder = folder;
+            this.url = url;
+        }
     }
 
     static final class SkillItem {
@@ -40,11 +62,11 @@ final class ZeroSkillPicker {
         final int bgLight;
         final int bgDark;
         final int fgColor;
-        /** GitHub repo URL / raw SKILL.md URL — populated when user supplies links. */
-        final String repoUrl;
+        final String assetSkillFile;
+        final RepoSpec[] repos;
 
         SkillItem(String id, String title, String subtitle, int iconRes,
-                  int bgLight, int bgDark, int fgColor, String repoUrl) {
+                  int bgLight, int bgDark, int fgColor, String assetSkillFile, RepoSpec[] repos) {
             this.id = id;
             this.title = title;
             this.subtitle = subtitle;
@@ -52,47 +74,88 @@ final class ZeroSkillPicker {
             this.bgLight = bgLight;
             this.bgDark = bgDark;
             this.fgColor = fgColor;
-            this.repoUrl = repoUrl == null ? "" : repoUrl;
+            this.assetSkillFile = assetSkillFile == null ? "" : assetSkillFile;
+            this.repos = repos == null ? new RepoSpec[0] : repos;
         }
 
-        File localDir(Activity a) {
-            return new File(new File(Linux.root(a), "opt/zero-skills"), id);
+        File localDir(Context c) {
+            return new File(new File(Linux.root(c), "opt/zero-skills"), id);
         }
 
-        boolean isInstalled(Activity a) {
-            File d = localDir(a);
-            return new File(d, "SKILL.md").isFile() || (d.isDirectory() && d.list() != null && d.list().length > 0);
+        boolean isInstalled(Context c) {
+            File d = localDir(c);
+            if (!new File(d, "SKILL.md").isFile()) return false;
+            if (repos.length == 0) return true;
+            File rDir = new File(d, "repos");
+            int have = 0;
+            for (RepoSpec r : repos) {
+                File rf = new File(rDir, r.folder);
+                if (rf.isDirectory() && rf.list() != null && rf.list().length > 0) have++;
+            }
+            return have == repos.length;
+        }
+
+        int installedRepoCount(Context c) {
+            File rDir = new File(localDir(c), "repos");
+            int have = 0;
+            for (RepoSpec r : repos) {
+                File rf = new File(rDir, r.folder);
+                if (rf.isDirectory() && rf.list() != null && rf.list().length > 0) have++;
+            }
+            return have;
         }
     }
 
-    // Add GitHub repo URLs here when provided by the user.
+    private static final RepoSpec[] MOTION_GRAPHICS_REPOS = new RepoSpec[]{
+            new RepoSpec("hyperframes", "https://github.com/heygen-com/hyperframes.git"),
+            new RepoSpec("motion-design-skill", "https://github.com/lottiefiles/motion-design-skill.git"),
+            new RepoSpec("lemo-opuscar", "https://github.com/lemomo-ai/lemo-opuscar.git"),
+            new RepoSpec("pixelfx", "https://github.com/patch-gg/pixelfx.git"),
+            new RepoSpec("earshot", "https://github.com/Leonxlnx/earshot.git"),
+    };
+
+    private static final RepoSpec[] ULTIMATE_CODER_REPOS = new RepoSpec[]{
+            new RepoSpec("android-skills", "https://github.com/android/skills.git"),
+            new RepoSpec("ui-ux-pro-max-skill", "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git"),
+            new RepoSpec("awesome-gamedev-agent-skills", "https://github.com/gamedev-skills/awesome-gamedev-agent-skills.git"),
+    };
+
+    private static final RepoSpec[] BLENDER_3D_REPOS = new RepoSpec[]{
+            new RepoSpec("CLI-Anything", "https://github.com/HKUDS/CLI-Anything.git"),
+    };
+
     static final List<SkillItem> CATALOG = new ArrayList<>();
     static {
         CATALOG.add(new SkillItem(
                 "motion-graphics",
                 "Motion Graphics",
-                "Create stunning animations and motion graphics",
+                "HyperFrames, LottieFiles, Opuscar, PixelFX & Earshot",
                 R.drawable.ms_auto_awesome,
                 0xFFEDE9FE, 0x337C5CFC, 0xFF6D28D9,
-                ""
+                "linux/motion-graphics-SKILL.md",
+                MOTION_GRAPHICS_REPOS
         ));
         CATALOG.add(new SkillItem(
                 "ultimate-coder",
                 "Ultimate Coder",
-                "Write, run and improve your code skills",
+                "Android, UI/UX Pro Max & GameDev skills",
                 R.drawable.ms_terminal,
                 0xFFE0F2FE, 0x330284C7, 0xFF0284C7,
-                ""
+                "linux/ultimate-coder-SKILL.md",
+                ULTIMATE_CODER_REPOS
         ));
         CATALOG.add(new SkillItem(
                 "blender-3d",
                 "Blender (3D)",
-                "Learn 3D modeling and animation with Blender",
+                "CLI-Anything Blender harness + 1:1 live preview",
                 R.drawable.bd_cube,
                 0xFFFFEDD5, 0x33F97316, 0xFFEA580C,
-                ""
+                "linux/blender-3d-SKILL.md",
+                BLENDER_3D_REPOS
         ));
     }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private ZeroSkillPicker() {
     }
@@ -118,8 +181,7 @@ final class ZeroSkillPicker {
 
         LinearLayout hText = column(a);
         hText.setPaddingRelative(dp(a, 12), 0, dp(a, 8), 0);
-        TextView hTitle = title(a, "Skills", 20);
-        hText.addView(hTitle);
+        hText.addView(title(a, "Skills", 20));
         hText.addView(text(a, "Explore powerful tools and skills", 13, MUTED));
         header.addView(hText, weight1());
 
@@ -138,12 +200,33 @@ final class ZeroSkillPicker {
         header.addView(close, new LinearLayout.LayoutParams(dp(a, 38), dp(a, 38)));
         root.addView(header, full());
 
+        // Live download / setup progress card (hidden until downloading)
+        LinearLayout progCard = column(a);
+        progCard.setVisibility(View.GONE);
+        progCard.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 10));
+        progCard.setBackground(rounded(a, DARK ? 0x337C5CFC : 0xFFEDE9FE, 16));
+        TextView progTitle = text(a, "Fetching skill assets…", 13, DARK ? 0xFFE9D5FF : 0xFF4C1D95);
+        progTitle.setTypeface(sans(a, 700));
+        progCard.addView(progTitle, full());
+        ProgressBar progBar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+        progBar.setMax(100);
+        progBar.setProgress(0);
+        LinearLayout.LayoutParams pbp = full();
+        pbp.topMargin = dp(a, 6);
+        pbp.bottomMargin = dp(a, 4);
+        progCard.addView(progBar, pbp);
+        TextView progSub = text(a, "", 11, DARK ? 0xFFCBD5E1 : 0xFF5B21B6);
+        progCard.addView(progSub, full());
+        LinearLayout.LayoutParams pcp = full();
+        pcp.bottomMargin = dp(a, 12);
+        root.addView(progCard, pcp);
+
         // Search bar
         LinearLayout searchWrap = row(a);
         searchWrap.setGravity(Gravity.CENTER_VERTICAL);
         searchWrap.setPaddingRelative(dp(a, 12), dp(a, 6), dp(a, 12), dp(a, 6));
         searchWrap.setBackground(rounded(a, DARK ? 0x22FFFFFF : 0xFFF1F5FF, 18));
-        searchWrap.addView(icon(a, R.drawable.ms_search, MUTED, 20),
+        searchWrap.addView(icon(a, R.drawable.ms_public, MUTED, 20),
                 new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20)));
         EditText search = new EditText(a);
         search.setHint("Search skills...");
@@ -162,6 +245,7 @@ final class ZeroSkillPicker {
         LinearLayout list = column(a);
         root.addView(list, full());
 
+        final boolean[] busy = {false};
         Runnable[] render = new Runnable[1];
         render[0] = () -> {
             list.removeAllViews();
@@ -174,7 +258,7 @@ final class ZeroSkillPicker {
                     continue;
                 }
                 shown++;
-                list.addView(buildCard(a, item, sheet, cb), cardParams(a));
+                list.addView(buildCard(a, item, sheet, cb, progCard, progTitle, progBar, progSub, busy, render[0]), cardParams(a));
             }
             if (shown == 0) {
                 TextView empty = text(a, "No matching skills found.", 13, MUTED);
@@ -200,7 +284,12 @@ final class ZeroSkillPicker {
         return p;
     }
 
-    private static View buildCard(Activity a, SkillItem item, Dialog[] sheet, OnSkillSelected cb) {
+    private static View buildCard(Activity a, SkillItem item, Dialog[] sheet, OnSkillSelected cb,
+                                  LinearLayout progCard, TextView progTitle, ProgressBar progBar,
+                                  TextView progSub, boolean[] busy, Runnable refresh) {
+        boolean ready = item.repos.length > 0 && item.isInstalled(a);
+        int haveRepos = item.installedRepoCount(a);
+
         LinearLayout card = row(a);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPaddingRelative(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 12));
@@ -221,25 +310,73 @@ final class ZeroSkillPicker {
         TextView t = text(a, item.title, 15, TEXT);
         t.setTypeface(sans(a, 700));
         info.addView(t);
-        info.addView(text(a, item.subtitle, 12, MUTED));
+        String sub = item.subtitle;
+        if (item.repos.length > 0) {
+            sub = ready ? ("Ready ✓ · " + item.repos.length + "/" + item.repos.length + " repos cached")
+                    : (haveRepos > 0 ? (haveRepos + "/" + item.repos.length + " repos fetched · Tap + to finish")
+                    : item.subtitle);
+        }
+        info.addView(text(a, sub, 12, ready ? OK : MUTED));
         card.addView(info, weight1());
 
         ImageButton add = new ImageButton(a);
-        add.setImageResource(R.drawable.ms_add);
+        add.setImageResource(ready ? R.drawable.ms_check : R.drawable.ms_add);
         add.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         add.setPadding(dp(a, 9), dp(a, 9), dp(a, 9), dp(a, 9));
         GradientDrawable aBg = new GradientDrawable();
         aBg.setShape(GradientDrawable.OVAL);
-        aBg.setColor(DARK ? 0x2860A5FA : 0xFFEBF3FF);
-        aBg.setStroke(Math.max(1, dp(a, 1)), DARK ? 0x4460A5FA : 0xFFDCEAFE);
+        if (ready) {
+            aBg.setColor(DARK ? 0x3310B981 : 0xFFDCFCE7);
+            aBg.setStroke(Math.max(1, dp(a, 1)), DARK ? 0x6610B981 : 0xFFBBF7D0);
+            add.setColorFilter(OK);
+        } else {
+            aBg.setColor(DARK ? 0x2860A5FA : 0xFFEBF3FF);
+            aBg.setStroke(Math.max(1, dp(a, 1)), DARK ? 0x4460A5FA : 0xFFDCEAFE);
+            add.setColorFilter(DARK ? 0xFF93C5FD : 0xFF1D4ED8);
+        }
         add.setBackground(aBg);
-        add.setColorFilter(DARK ? 0xFF93C5FD : 0xFF1D4ED8);
+
         View.OnClickListener pick = v -> {
-            if (item.repoUrl.isEmpty()) {
+            if (busy[0]) return;
+            if (item.repos.length == 0) {
                 Toast.makeText(a, item.title + " pill attached (GitHub link pending)", Toast.LENGTH_SHORT).show();
+                if (cb != null) cb.onSelected(item);
+                if (sheet[0] != null) sheet[0].dismiss();
+                return;
             }
-            if (cb != null) cb.onSelected(item);
-            if (sheet[0] != null) sheet[0].dismiss();
+            if (item.isInstalled(a)) {
+                if (cb != null) cb.onSelected(item);
+                if (sheet[0] != null) sheet[0].dismiss();
+                return;
+            }
+            if (!Linux.installed(a)) {
+                Toast.makeText(a, "Install Linux tools first in Settings, then tap + again.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            busy[0] = true;
+            progCard.setVisibility(View.VISIBLE);
+            progBar.setProgress(4);
+            progTitle.setText("Setting up " + item.title + "…");
+            progSub.setText("Saving SKILL.md and checking terminal tools…");
+            final Context app = a.getApplicationContext();
+
+            new Thread(() -> installSkillRepos(app, item, (pct, heading, detail) -> MAIN.post(() -> {
+                progBar.setProgress(Math.max(0, Math.min(100, pct)));
+                progTitle.setText(heading);
+                progSub.setText(detail);
+            }), (okCount, total, lastErr) -> MAIN.post(() -> {
+                busy[0] = false;
+                if (okCount == total) {
+                    Toast.makeText(a, item.title + " ready (" + okCount + "/" + total + " repos) ✓", Toast.LENGTH_SHORT).show();
+                    if (cb != null) cb.onSelected(item);
+                    if (sheet[0] != null) sheet[0].dismiss();
+                } else {
+                    progTitle.setText("Fetched " + okCount + "/" + total + " repos");
+                    progSub.setText(lastErr.isEmpty() ? "Tap + to retry remaining repos." : lastErr);
+                    refresh.run();
+                    Toast.makeText(a, "Fetched " + okCount + "/" + total + " repos — tap + to retry", Toast.LENGTH_LONG).show();
+                }
+            })), "zero-skill-fetch").start();
         };
         add.setOnClickListener(pick);
         card.setOnClickListener(pick);
@@ -247,10 +384,149 @@ final class ZeroSkillPicker {
         return card;
     }
 
+    private interface ProgCb {
+        void onProgress(int pct, String heading, String detail);
+    }
+
+    private interface DoneCb {
+        void onDone(int okCount, int total, String lastErr);
+    }
+
+    private static void installSkillRepos(Context app, SkillItem item, ProgCb prog, DoneCb done) {
+        int total = item.repos.length;
+        int okCount = 0;
+        String lastErr = "";
+        try {
+            File baseDir = item.localDir(app);
+            File reposDir = new File(baseDir, "repos");
+            if (!reposDir.exists()) reposDir.mkdirs();
+
+            // 1. Copy bundled SKILL.md into /opt/zero-skills/<id>/SKILL.md
+            if (!item.assetSkillFile.isEmpty()) {
+                File dst = new File(baseDir, "SKILL.md");
+                try (InputStream is = app.getAssets().open(item.assetSkillFile);
+                     FileOutputStream os = new FileOutputStream(dst)) {
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = is.read(buf)) != -1) os.write(buf, 0, n);
+                }
+            }
+
+            // 2. Ensure git & ca-certificates exist inside Alpine
+            prog.onProgress(8, "Preparing Linux terminal…", "Checking git & certificates…");
+            execSafe(app, "(command -v git >/dev/null || apk add --no-cache -q git ca-certificates >/dev/null 2>&1)", 120);
+
+            // 3. Shallow-clone each repository into /opt/zero-skills/<id>/repos/<folder>
+            for (int i = 0; i < total; i++) {
+                RepoSpec repo = item.repos[i];
+                File target = new File(reposDir, repo.folder);
+                int startPct = 12 + (i * 85) / total;
+                if (target.isDirectory() && target.list() != null && target.list().length > 0) {
+                    okCount++;
+                    prog.onProgress(startPct + (80 / total),
+                            "Fetching " + (i + 1) + "/" + total + " · " + repo.folder,
+                            "Already cached ✓");
+                    continue;
+                }
+                prog.onProgress(startPct,
+                        "Downloading " + (i + 1) + "/" + total + " · " + repo.folder,
+                        repo.url);
+                String linuxTarget = "/opt/zero-skills/" + item.id + "/repos/" + repo.folder;
+                String cmd = "rm -rf '" + linuxTarget + "' && git clone --depth 1 --single-branch '"
+                        + repo.url + "' '" + linuxTarget + "' 2>&1";
+                String out = execSafe(app, cmd, 180);
+                if (target.isDirectory() && target.list() != null && target.list().length > 0) {
+                    okCount++;
+                    prog.onProgress(startPct + (80 / total),
+                            "Added " + (i + 1) + "/" + total + " · " + repo.folder,
+                            "Saved to " + linuxTarget + " ✓");
+                } else {
+                    lastErr = repo.folder + ": " + trimOneLine(out);
+                }
+            }
+            if ("blender-3d".equals(item.id) && okCount == total) {
+                prog.onProgress(94, "Preparing Blender preview & CLI…", "Creating /tmp/zero-blender-preview/ & checking blender…");
+                execSafe(app, "mkdir -p /tmp/zero-blender-preview && (command -v blender >/dev/null || apk add --no-cache -q blender >/dev/null 2>&1 || true)", 180);
+            }
+            if (okCount == total) {
+                prog.onProgress(100, item.title + " ready! ✓", "All " + total + " repos fetched & linked.");
+            }
+        } catch (Throwable e) {
+            lastErr = e.getMessage() == null ? e.toString() : e.getMessage();
+        }
+        done.onDone(okCount, total, lastErr);
+    }
+
+    private static String execSafe(Context app, String shCmd, int timeoutSec) {
+        try {
+            ProcessBuilder pb = Linux.builder(app, "/bin/sh", "-c", shCmd);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            Thread drain = new Thread(() -> {
+                try (InputStream is = p.getInputStream()) {
+                    byte[] b = new byte[2048];
+                    int n;
+                    while ((n = is.read(b)) != -1) {
+                        if (bo.size() < 4096) bo.write(b, 0, n);
+                    }
+                } catch (Throwable ignored) {}
+            }, "zero-skill-drain");
+            drain.setDaemon(true);
+            drain.start();
+            boolean fin = p.waitFor(timeoutSec, TimeUnit.SECONDS);
+            if (!fin) {
+                try { p.destroyForcibly(); } catch (Throwable ignored) {}
+                return "timeout after " + timeoutSec + "s";
+            }
+            try { drain.join(1500); } catch (InterruptedException ignored) {}
+            return bo.toString(StandardCharsets.UTF_8.name()).trim();
+        } catch (Throwable e) {
+            return e.getMessage() == null ? e.toString() : e.getMessage();
+        }
+    }
+
+    private static String trimOneLine(String s) {
+        if (s == null) return "";
+        String one = s.replaceAll("\\s+", " ").trim();
+        return one.length() > 90 ? one.substring(0, 89) + "…" : one;
+    }
+
     /** Formats the strict skill instruction prepended to a user prompt when a skill pill is active. */
     static String wrapPrompt(SkillItem item, String userText) {
         if (item == null) return userText;
-        String path = "/opt/zero-skills/" + item.id + "/SKILL.md";
+        String base = "/opt/zero-skills/" + item.id;
+        String path = base + "/SKILL.md";
+        if ("motion-graphics".equals(item.id)) {
+            return "[ACTIVE SKILL: Motion Graphics Studio]\n"
+                    + "Strictly read and follow " + path + " before answering. "
+                    + "All 5 open-source repositories are pre-cloned in " + base + "/repos/ "
+                    + "(hyperframes, motion-design-skill, lemo-opuscar, pixelfx, earshot). "
+                    + "Pull templates, style references, registry blocks, easing rules, and SFX assets directly from those folders — "
+                    + "do NOT re-download repos that already exist there.\n\n"
+                    + userText;
+        }
+        if ("ultimate-coder".equals(item.id)) {
+            return "[ACTIVE SKILL: Ultimate Coder]\n"
+                    + "Strictly read and follow " + path + " before answering. "
+                    + "All 3 open-source skill repositories are pre-cloned in " + base + "/repos/ "
+                    + "(android-skills, ui-ux-pro-max-skill, awesome-gamedev-agent-skills). "
+                    + "Automatically pick and read the matching skill docs, templates, design rules, and assets "
+                    + "from those folders for Android apps, websites, or games — "
+                    + "do NOT re-download repos that already exist there.\n\n"
+                    + userText;
+        }
+        if ("blender-3d".equals(item.id)) {
+            return "[ACTIVE SKILL: Blender (3D) · CLI-Anything]\n"
+                    + "Strictly read and follow " + path + " before answering. "
+                    + "HKUDS/CLI-Anything is pre-cloned in " + base + "/repos/CLI-Anything — "
+                    + "do NOT re-clone it. Use its Blender harness (and install/check headless blender in Linux terminal if needed). "
+                    + "CRITICAL LIVE PREVIEW: At every build stage, write status to /tmp/zero-blender-preview/status.txt, "
+                    + "copy previous hero.png to prev_hero.png, and atomically write a 1:1 (768x768) preview PNG to "
+                    + "/tmp/zero-blender-preview/hero.png (plus optional workbench.png) so Zero's 1:1 Live Preview Monitor updates live. "
+                    + "Save the final .blend and .glb/.obj model files and report their exact paths.\n\n"
+                    + userText;
+        }
         return "[ACTIVE SKILL: " + item.title + "]\n"
                 + "Strictly follow the \"" + item.title + "\" skill (" + item.subtitle + "). "
                 + "If " + path + " exists in Linux, read and follow it carefully before producing the result.\n\n"

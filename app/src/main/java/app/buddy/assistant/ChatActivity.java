@@ -1315,6 +1315,9 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         // (files in Linux tools stay chips on the message; the agent gets their paths with it)
         // (a member's own chat: as a message ticked for it in the team's chat; a team's chat: to the ones ticked)
         String outgoing = activeSkill != null ? ZeroSkillPicker.wrapPrompt(activeSkill, text) : text;
+        if (activeSkill != null && "blender-3d".equals(activeSkill.id)) {
+            ZeroBlenderPreview.show(this);
+        }
         String err = hub.sendFromUser(ses, outgoing, pending, new java.util.ArrayList<>(pendingLinux), new java.util.ArrayList<>(sendTo));
         if (err != null) {
             Toast.makeText(this, err, Toast.LENGTH_LONG).show();
@@ -1972,7 +1975,24 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                     chooseLmStudioModel();
                 });
                 fr.addView(del);
-                fr.setOnClickListener(v -> Toast.makeText(this, engineOk ? "Ready in Model Selector → This phone!" : "Tap Download Engine above first!", Toast.LENGTH_LONG).show());
+                View.OnClickListener useLocal = v -> {
+                    if (!engineOk) {
+                        Toast.makeText(this, "Tap Download Engine above first!", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String modelKey = OnPhone.ID + "/" + OnPhone.customIdFor(f);
+                    hub.setModel(ses, modelKey);
+                    if (d[0] != null) d[0].dismiss();
+                    refresh();
+                    Toast.makeText(this, "Selected: " + OnPhone.customNameFor(f) + " (Offline) ✓", Toast.LENGTH_SHORT).show();
+                };
+                TextView useBtn = text(this, engineOk ? "Use" : "Need Engine", 12, engineOk ? ACCENT_TEXT : MUTED);
+                useBtn.setTypeface(sans(this, 700));
+                useBtn.setPadding(dp(this, 10), dp(this, 5), dp(this, 10), dp(this, 5));
+                useBtn.setBackground(rounded(this, engineOk ? ACCENT_SOFT : 0xFFE2E8F0, 12));
+                useBtn.setOnClickListener(useLocal);
+                fr.addView(useBtn, 1);
+                fr.setOnClickListener(useLocal);
 
                 LinearLayout.LayoutParams frp = full();
                 frp.bottomMargin = dp(this, 6);
@@ -5061,6 +5081,16 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         rm.setOnClickListener(v -> setActiveSkill(null));
         sp.addView(rm);
         skillPillBar.addView(sp, wrap());
+        if ("blender-3d".equals(item.id)) {
+            TextView pv = text(this, "Live 1:1", 11, DARK ? 0xFFFDBA74 : 0xFFC2410C);
+            pv.setTypeface(sans(this, 700));
+            pv.setPaddingRelative(dp(this, 10), dp(this, 4), dp(this, 10), dp(this, 4));
+            pv.setBackground(rounded(this, DARK ? 0x33F97316 : 0xFFFFEDD5, 14));
+            LinearLayout.LayoutParams pvp = wrap();
+            pvp.marginStart = dp(this, 6);
+            pv.setOnClickListener(v -> ZeroBlenderPreview.show(this));
+            skillPillBar.addView(pv, pvp);
+        }
         skillPillBar.setVisibility(View.VISIBLE);
     }
 

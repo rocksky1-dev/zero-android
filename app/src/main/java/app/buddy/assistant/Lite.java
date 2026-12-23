@@ -104,8 +104,59 @@ final class Lite {
 
     private static final Set<String> FIXED_EXTRA = new HashSet<>(Arrays.asList("install_apk", "wait_for_install"));
 
+    /**
+     * Auto Ultra-Fast Chat mode ONLY for offline on-phone models (OnPhone.ID).
+     * For casual conversation ("Hi", "hello", questions, coding explanations, etc.),
+     * sending ~3.9k tokens of tool JSON schemas makes a 4GB RAM phone CPU spend 5+ min
+     * just prefilling before generating a single word. When no phone/tool/skill action
+     * is requested, we omit tool schemas automatically for fast replies.
+     */
+    static boolean ultraFastChat(Sessions.Session ses) {
+        if (ses == null || WARM_ID.equals(ses.id) || ses.team != null) return false;
+        Providers.P p = Providers.of(Models.effective(ses));
+        if (p == null || !OnPhone.ID.equals(p.id)) return false;
+        synchronized (ses.liteGroups) {
+            if (!ses.liteGroups.isEmpty()) return false;
+        }
+        String q = ses.liteAsk != null && !ses.liteAsk.isEmpty() ? ses.liteAsk : (ses.autoPrompt == null ? "" : ses.autoPrompt);
+        return !needsPhoneOrLinuxTools(q);
+    }
+
+    private static boolean needsPhoneOrLinuxTools(String text) {
+        if (text == null) return false;
+        String s = text.trim().toLowerCase(java.util.Locale.ROOT);
+        if (s.isEmpty() || s.length() <= 24 && !s.contains("app") && !s.contains("tap")
+                && !s.contains("sms") && !s.contains("run") && !s.contains("apk")
+                && !s.contains("url") && !s.contains("cmd") && !s.contains("ssh")) {
+            // Very short greetings / chit-chat stay ultra-fast unless explicit short command word
+            if (s.equals("hi") || s.equals("hey") || s.equals("hello") || s.equals("hii")
+                    || s.equals("hiii") || s.equals("yo") || s.equals("hlo") || s.equals("namaste")
+                    || s.equals("ok") || s.equals("okay") || s.equals("thanks") || s.equals("bye")) {
+                return false;
+            }
+        }
+        if (s.contains("[active skill:")) return true;
+        String[] triggers = {
+                "open ", "launch ", "tap ", "click ", "scroll", "swipe", "press ", "screen",
+                "screenshot", "alarm", "timer", "calendar", "event", "sms", "text ", "message ",
+                "call ", "notification", "clipboard", "battery", "location", "share ", "photo",
+                "camera", "browser", "website", "url", "http://", "https://", "youtube", "gmail",
+                "drive", "whatsapp", "instagram", "facebook", "settings", "wifi", "bluetooth",
+                "install", "apk", "file", "folder", "terminal", "shell", "bash", "linux", "command",
+                "python", "node", "git ", "render", "blender", "ffmpeg", "piper", "download",
+                "khol", "chala", "banao", "bhej", "laga", "dekh", "padh", "set kar", "on kar", "off kar"
+        };
+        for (String t : triggers) {
+            if (s.contains(t)) return true;
+        }
+        return false;
+    }
+
     /** What a lite chat's agent sees of all: the core, the groups it loaded, more_tools; read_screen without "screen". */
     static JSONArray filter(JSONArray all, Sessions.Session ses) throws JSONException {
+        if (ultraFastChat(ses)) {
+            return new JSONArray();
+        }
         JSONArray out = new JSONArray();
         if (fixed(ses)) {
             boolean team = ses.team != null;
