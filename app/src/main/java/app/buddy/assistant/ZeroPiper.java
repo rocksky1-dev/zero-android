@@ -187,7 +187,7 @@ final class ZeroPiper {
 
                 // Step 1: Compatibility libraries in Alpine terminal
                 postProg(cb, "Setting up Linux terminal dependencies…", 4, "", "");
-                String depOut = execSafe(app, "apk add --no-cache gcompat libstdc++ libgcc 2>&1", 180);
+                String depOut = execSafe(app, "apk add --no-cache gcompat libstdc++ libgcc libatomic espeak-ng 2>&1", 180);
                 if (installCancelled.get()) {
                     postErr(cb, "Cancelled");
                     return;
@@ -441,12 +441,22 @@ final class ZeroPiper {
             if (!tmpDir.exists()) tmpDir.mkdirs();
             File outWav = new File(tmpDir, "zero_piper_out.wav");
             if (outWav.exists()) outWav.delete();
+            File vOnnx = voiceOnnx(app, voiceId);
+            File vJson = voiceJson(app, voiceId);
+            if (!vOnnx.isFile() || vOnnx.length() < 1_000_000L || !vJson.isFile() || vJson.length() < 100L) {
+                lastError = "Voice model file missing or incomplete — re-download voice.";
+                return null;
+            }
             String modelPath = "/opt/piper/voices/" + voiceId + ".onnx";
-            String shCmd = "LD_LIBRARY_PATH=/opt/piper /opt/piper/piper"
+            String configPath = "/opt/piper/voices/" + voiceId + ".onnx.json";
+            String shCmd = "cd /opt/piper && LC_ALL=C LANG=C OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=1 "
+                    + "ORT_DISABLE_ALL_OPTIMIZATIONS=1 LD_LIBRARY_PATH=/opt/piper /opt/piper/piper"
                     + " --model " + modelPath
+                    + " --config " + configPath
                     + " --espeak_data /opt/piper/espeak-ng-data"
                     + " --output_file /tmp/zero_piper_out.wav";
             ProcessBuilder pb = Linux.builder(app, "/bin/sh", "-c", shCmd);
+            pb.redirectErrorStream(true);
             Process p = pb.start();
             try (OutputStream os = p.getOutputStream()) {
                 os.write((text.trim() + "\n").getBytes(StandardCharsets.UTF_8));
@@ -462,12 +472,22 @@ final class ZeroPiper {
             }
             int code = p.waitFor();
             String outStr = logOut.toString("UTF-8").trim();
-            if (code != 0 || !outWav.exists() || outWav.length() < 44) {
-                lastError = outStr.isEmpty() ? ("exit " + code) : outStr;
-                Log.w(TAG, "Piper failed (" + code + "): " + outStr);
-                return null;
+            if (code == 0 && outWav.exists() && outWav.length() >= 44) {
+                return outWav;
             }
-            return outWav;
+            // Fallback: Alpine native espeak-ng when glibc ONNX Runtime hits Ort::Exception under proot/gcompat
+            Log.w(TAG, "Piper failed (" + code + "): " + outStr + " — trying native espeak-ng fallback");
+            String espeakLang = voiceId.startsWith("hi_") ? "hi" : (voiceId.startsWith("en_GB") ? "en-gb" : "en-us");
+            String safeText = text.trim().replace("'", "'\\''");
+            String fallbackCmd = "(command -v espeak-ng >/dev/null || apk add --no-cache -q espeak-ng >/dev/null 2>&1) "
+                    + "&& espeak-ng -v " + espeakLang + " -s 160 -w /tmp/zero_piper_out.wav '" + safeText + "'";
+            String fbOut = execSafe(app, fallbackCmd, 60);
+            if (outWav.exists() && outWav.length() >= 44) {
+                return outWav;
+            }
+            lastError = (outStr.isEmpty() ? ("exit " + code) : outStr)
+                    + (fbOut.isEmpty() ? "" : " | fallback: " + fbOut);
+            return null;
         } catch (Throwable e) {
             lastError = e.getMessage() == null ? e.toString() : e.getMessage();
             Log.e(TAG, "Piper synthesize error", e);

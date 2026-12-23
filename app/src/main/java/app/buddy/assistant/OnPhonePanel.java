@@ -207,7 +207,46 @@ final class OnPhonePanel {
             actRow.addView(hfBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             customCard.addView(actRow, full());
 
+            final boolean engineOk = OnPhone.engineReady(a);
             java.util.List<java.io.File> savedGguf = ZeroLocalModels.listModels(a);
+            if (!savedGguf.isEmpty() && !engineOk) {
+                LinearLayout engRow = row(a);
+                engRow.setGravity(Gravity.CENTER_VERTICAL);
+                engRow.setPadding(dp(a, 10), dp(a, 8), dp(a, 10), dp(a, 8));
+                android.graphics.drawable.GradientDrawable ebg = new android.graphics.drawable.GradientDrawable();
+                ebg.setColor(0xFFFFF7ED);
+                ebg.setCornerRadius(dp(a, 12));
+                engRow.setBackground(ebg);
+                LinearLayout etx = column(a);
+                TextView et = text(a, "Engine missing (llama-server)", 13, TEXT);
+                et.setTypeface(sans(a, 600));
+                etx.addView(et);
+                etx.addView(text(a, "Tap Download Engine to run .gguf models offline", 11, MUTED));
+                engRow.addView(etx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                Button eb = button(a, "Download Engine", true);
+                eb.setOnClickListener(v -> {
+                    eb.setEnabled(false);
+                    eb.setText("Downloading…");
+                    final android.content.Context app = a.getApplicationContext();
+                    new Thread(() -> {
+                        String err = OnPhone.getEngine(app);
+                        a.runOnUiThread(() -> {
+                            if (err != null) {
+                                android.widget.Toast.makeText(a, "Engine error: " + err, android.widget.Toast.LENGTH_LONG).show();
+                                eb.setEnabled(true);
+                                eb.setText("Retry Engine");
+                            } else {
+                                android.widget.Toast.makeText(a, "Engine ready! ✓", android.widget.Toast.LENGTH_SHORT).show();
+                                build();
+                            }
+                        });
+                    }, "zero-get-engine").start();
+                });
+                engRow.addView(eb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(a, 40)));
+                LinearLayout.LayoutParams erp = full();
+                erp.topMargin = dp(a, 8);
+                customCard.addView(engRow, erp);
+            }
             for (final java.io.File gf : savedGguf) {
                 LinearLayout fr = row(a);
                 fr.setGravity(Gravity.CENTER_VERTICAL);
@@ -221,7 +260,7 @@ final class OnPhonePanel {
                 TextView fn = text(a, gf.getName(), 13, TEXT);
                 fn.setTypeface(sans(a, 600));
                 tx.addView(fn);
-                tx.addView(text(a, ZeroLocalModels.formatBytes(gf.length()) + " • Ready in Model Selector (This phone) ✓", 11, OK));
+                tx.addView(text(a, ZeroLocalModels.formatBytes(gf.length()) + (engineOk ? " • Ready in Model Selector (This phone) ✓" : " • Engine missing — tap Download Engine above"), 11, engineOk ? OK : MUTED));
                 fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView del = text(a, "✕", 14, 0xFFE11D48);
@@ -263,13 +302,31 @@ final class OnPhonePanel {
             TextView qTitle = text(a, "Qwen2.5-Coder 1.5B Abliterated", 16, TEXT);
             qTitle.setTypeface(sans(a, 600));
             qn.addView(qTitle);
+            final boolean qEngineOk = OnPhone.engineReady(a);
             if (haveQ) {
-                qn.addView(text(a, "Ready in Model Selector (This phone) ✓", 12, OK));
+                qn.addView(text(a, qEngineOk ? "Ready in Model Selector (This phone) ✓" : "Model downloaded • Engine missing", 12, qEngineOk ? OK : MUTED));
             }
             qh.addView(qn, weight1());
-            Button qb = button(a, haveQ ? "Use in Chat" : a.getString(R.string.onphone_download), true);
+            Button qb = button(a, haveQ ? (qEngineOk ? "Use in Chat" : "Get Engine") : a.getString(R.string.onphone_download), true);
             qb.setOnClickListener(v -> {
-                if (haveQ) {
+                if (haveQ && !qEngineOk) {
+                    qb.setEnabled(false);
+                    qb.setText("Downloading…");
+                    final android.content.Context app = a.getApplicationContext();
+                    new Thread(() -> {
+                        String err = OnPhone.getEngine(app);
+                        a.runOnUiThread(() -> {
+                            if (err != null) {
+                                android.widget.Toast.makeText(a, "Engine error: " + err, android.widget.Toast.LENGTH_LONG).show();
+                                qb.setEnabled(true);
+                                qb.setText("Get Engine");
+                            } else {
+                                android.widget.Toast.makeText(a, "Engine ready! ✓", android.widget.Toast.LENGTH_SHORT).show();
+                                build();
+                            }
+                        });
+                    }, "zero-get-engine-q").start();
+                } else if (haveQ) {
                     android.widget.Toast.makeText(a, "Ready in Chat → Model Selector → This phone!", android.widget.Toast.LENGTH_LONG).show();
                     a.finish();
                 } else {

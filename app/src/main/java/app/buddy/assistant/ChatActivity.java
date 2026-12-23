@@ -1870,9 +1870,49 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         // Device .gguf models section
         java.util.List<java.io.File> localFiles = ZeroLocalModels.listModels(this);
         if (!localFiles.isEmpty()) {
+            final boolean engineOk = OnPhone.engineReady(this);
             TextView ll = sectionLabel(this, "Saved on Device (.gguf)");
             ll.setPaddingRelative(0, dp(this, 12), 0, dp(this, 4));
             c.addView(ll);
+            if (!engineOk) {
+                LinearLayout engRow = row(this);
+                engRow.setGravity(Gravity.CENTER_VERTICAL);
+                engRow.setPadding(dp(this, 10), dp(this, 8), dp(this, 10), dp(this, 8));
+                android.graphics.drawable.GradientDrawable ebg = new android.graphics.drawable.GradientDrawable();
+                ebg.setColor(0xFFFFF7ED);
+                ebg.setCornerRadius(dp(this, 12));
+                engRow.setBackground(ebg);
+                LinearLayout etx = column(this);
+                TextView et = text(this, "Engine missing (llama-server)", 13, TEXT);
+                et.setTypeface(sans(this, 600));
+                etx.addView(et);
+                etx.addView(text(this, "Tap Download Engine to run .gguf models offline", 11, MUTED));
+                engRow.addView(etx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                Button eb = button(this, "Download Engine", true);
+                eb.setOnClickListener(v -> {
+                    eb.setEnabled(false);
+                    eb.setText("Downloading…");
+                    final android.content.Context app = getApplicationContext();
+                    new Thread(() -> {
+                        String err = OnPhone.getEngine(app);
+                        runOnUiThread(() -> {
+                            if (err != null) {
+                                Toast.makeText(this, "Engine error: " + err, Toast.LENGTH_LONG).show();
+                                eb.setEnabled(true);
+                                eb.setText("Retry Engine");
+                            } else {
+                                Toast.makeText(this, "Engine ready! ✓", Toast.LENGTH_SHORT).show();
+                                if (d[0] != null) d[0].dismiss();
+                                chooseLmStudioModel();
+                            }
+                        });
+                    }, "zero-chat-get-engine").start();
+                });
+                engRow.addView(eb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(this, 40)));
+                LinearLayout.LayoutParams erp = full();
+                erp.bottomMargin = dp(this, 8);
+                c.addView(engRow, erp);
+            }
             for (final java.io.File f : localFiles) {
                 LinearLayout fr = row(this);
                 fr.setGravity(Gravity.CENTER_VERTICAL);
@@ -1886,7 +1926,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 TextView fn = text(this, f.getName(), 13, TEXT);
                 fn.setTypeface(sans(this, 600));
                 tx.addView(fn);
-                tx.addView(text(this, ZeroLocalModels.formatBytes(f.length()) + " • Ready in Model Selector (This phone) ✓", 11, OK));
+                tx.addView(text(this, ZeroLocalModels.formatBytes(f.length()) + (engineOk ? " • Ready in Model Selector (This phone) ✓" : " • Engine missing — tap Download Engine above"), 11, engineOk ? OK : MUTED));
                 fr.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView del = text(this, "✕", 14, 0xFFE11D48);
@@ -1897,7 +1937,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                     chooseLmStudioModel();
                 });
                 fr.addView(del);
-                fr.setOnClickListener(v -> ZeroLocalModels.copyRunCommand(this, f));
+                fr.setOnClickListener(v -> Toast.makeText(this, engineOk ? "Ready in Model Selector → This phone!" : "Tap Download Engine above first!", Toast.LENGTH_LONG).show());
 
                 LinearLayout.LayoutParams frp = full();
                 frp.bottomMargin = dp(this, 6);
