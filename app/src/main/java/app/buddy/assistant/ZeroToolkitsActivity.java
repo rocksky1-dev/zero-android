@@ -121,7 +121,9 @@ public class ZeroToolkitsActivity extends Screen {
         top.addView(refresh);
 
         root.addView(top, full());
-        root.addView(divider(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1)));
+        View div = new View(this);
+        div.setBackgroundColor(LINE);
+        root.addView(div, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1)));
 
         ScrollView sv = new ScrollView(this);
         body = column(this);

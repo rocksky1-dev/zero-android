@@ -315,7 +315,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         LinearLayout.LayoutParams plp = wrap();
         plp.setMarginStart(dp(this, 4));
         projectsBtn.addView(projectsLabel, plp);
-        projectsBtn.setOnClickListener(v -> ZeroProjectsSheet.show(this, ses, hub, label -> refreshProjectsBtn()));
+        projectsBtn.setOnClickListener(v -> ZeroProjectsSheet.show(this, ses, hub, (label, path) -> refreshProjectsBtn()));
         LinearLayout.LayoutParams pbp = wrap();
         pbp.setMarginStart(dp(this, 4));
         pbp.setMarginEnd(dp(this, 2));
