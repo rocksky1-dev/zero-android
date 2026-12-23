@@ -282,6 +282,8 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
                 {"agents", R.drawable.ms_auto_awesome, R.string.settings_agents, R.string.settings_agents_sub},
                 {"github", R.drawable.ic_zero_github, R.string.settings_github, R.string.settings_github_sub},
                 {"skills", R.drawable.ic_zero_brain, R.string.settings_skills, R.string.settings_skills_sub},
+                {"rea", R.drawable.ic_zero_bug, R.string.settings_rea, R.string.settings_rea_sub},
+                {"android_dev", R.drawable.ic_zero_android, R.string.settings_android_dev, R.string.settings_android_dev_sub},
                 {"bubble", R.drawable.ms_chat_bubble, R.string.settings_bubble, R.string.settings_bubble_sub},
                 {"voice", R.drawable.ms_mic, R.string.setup_voice, R.string.settings_voice_sub},
                 {"safety", R.drawable.ms_shield_person, R.string.settings_safety, R.string.settings_safety_sub},
@@ -337,6 +339,8 @@ public class SetupActivity extends Screen implements Account.Listener, RemoteSes
             r.setOnClickListener(v -> {
                 if ("github".equals(id)) startActivity(new Intent(this, GitHubActivity.class));
                 else if ("skills".equals(id)) startActivity(new Intent(this, SkillsActivity.class));
+                else if ("rea".equals(id)) startActivity(new Intent(this, ZeroToolkitsActivity.class).putExtra(ZeroToolkitsActivity.EXTRA_MODE, ZeroToolkitsActivity.MODE_REA));
+                else if ("android_dev".equals(id)) startActivity(new Intent(this, ZeroToolkitsActivity.class).putExtra(ZeroToolkitsActivity.EXTRA_MODE, ZeroToolkitsActivity.MODE_ANDROID));
                 else startActivity(new Intent(this, SetupActivity.class).putExtra("page", id));
             });
             m.addView(r, full());

@@ -557,7 +557,7 @@ final class ZeroProjectsSheet {
                 listBox.addView(card, cp);
             }
             if (shown == 0 && !allRepos.isEmpty()) {
-                statusTv.setText("No repositories match "" + q + """);
+                statusTv.setText("No repositories match \"" + q + "\"");
             } else if (!allRepos.isEmpty()) {
                 statusTv.setText(shown + " repositories · Tap one to clone & use");
             }

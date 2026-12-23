@@ -451,8 +451,7 @@ final class ZeroLive {
                             java.util.List<ZeroScreenMap.El> els = ZeroScreenMap.capture(svc, 50);
                             if (!els.isEmpty()) {
                                 String base = simplifyToolResult(rawRes).optString("result", "");
-                                rawRes = new JSONObject().put("result", ZeroScreenMap.legend(els) + "
-" + base);
+                                rawRes = new JSONObject().put("result", ZeroScreenMap.legend(els) + "\n" + base);
                             }
                         } else if ("run_shell".equals(name)) {
                             String cmd = args.optString("command", "");

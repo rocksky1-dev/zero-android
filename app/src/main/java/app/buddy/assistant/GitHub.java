@@ -105,26 +105,26 @@ final class GitHub {
                 changed();
                 return;
             }
-            String cmd = "echo "GHV:$(command -v gh >/dev/null && gh --version 2>/dev/null | head -n 1)"; "
+            String cmd = "echo \"GHV:$(command -v gh >/dev/null && gh --version 2>/dev/null | head -n 1)\"; "
                     + "if command -v gh >/dev/null && gh auth status -h github.com >/dev/null 2>&1; then "
-                    + "  echo "AUTH:OK"; "
-                    + "  echo "SCOPES:$(gh auth status -h github.com 2>&1 | sed -n 's/.*Token scopes: *//p' | head -n 1)"; "
-                    + "  echo "GITHELPER:$(git config --global --get credential.https://github.com.helper 2>/dev/null)"; "
+                    + "  echo \"AUTH:OK\"; "
+                    + "  echo \"SCOPES:$(gh auth status -h github.com 2>&1 | sed -n 's/.*Token scopes: *//p' | head -n 1)\"; "
+                    + "  echo \"GITHELPER:$(git config --global --get credential.https://github.com.helper 2>/dev/null)\"; "
                     + "  u=$(gh api user 2>/dev/null); "
-                    + "  if command -v jq >/dev/null && [ -n "$u" ]; then "
-                    + "    echo "LOGIN:$(echo "$u" | jq -r '.login // ""')"; "
-                    + "    echo "NAME:$(echo "$u" | jq -r '.name // ""')"; "
-                    + "    echo "EMAIL:$(echo "$u" | jq -r '.email // "Private"')"; "
-                    + "    echo "PUB:$(echo "$u" | jq -r '.public_repos // -1')"; "
-                    + "    echo "PRIV:$(echo "$u" | jq -r '.total_private_repos // -1')"; "
-                    + "    echo "FOL:$(echo "$u" | jq -r '.followers // -1')"; "
-                    + "    echo "FING:$(echo "$u" | jq -r '.following // -1')"; "
-                    + "    echo "SINCE:$(echo "$u" | jq -r '.created_at // ""' | cut -c1-10)"; "
+                    + "  if command -v jq >/dev/null && [ -n \"$u\" ]; then "
+                    + "    echo \"LOGIN:$(echo \"$u\" | jq -r '.login // \"\"')\"; "
+                    + "    echo \"NAME:$(echo \"$u\" | jq -r '.name // \"\"')\"; "
+                    + "    echo \"EMAIL:$(echo \"$u\" | jq -r '.email // \"Private\"')\"; "
+                    + "    echo \"PUB:$(echo \"$u\" | jq -r '.public_repos // -1')\"; "
+                    + "    echo \"PRIV:$(echo \"$u\" | jq -r '.total_private_repos // -1')\"; "
+                    + "    echo \"FOL:$(echo \"$u\" | jq -r '.followers // -1')\"; "
+                    + "    echo \"FING:$(echo \"$u\" | jq -r '.following // -1')\"; "
+                    + "    echo \"SINCE:$(echo \"$u\" | jq -r '.created_at // \"\"' | cut -c1-10)\"; "
                     + "  else "
-                    + "    echo "LOGIN:$(gh api user -q .login 2>/dev/null)"; "
+                    + "    echo \"LOGIN:$(gh api user -q .login 2>/dev/null)\"; "
                     + "  fi; "
                     + "else "
-                    + "  echo "AUTH:NO"; "
+                    + "  echo \"AUTH:NO\"; "
                     + "fi";
             String out = Linux.exec(app, cmd, 45);
             boolean authOk = false;
@@ -236,8 +236,8 @@ final class GitHub {
                 changed();
                 // git pushes through gh's sign-in, with the account's name and private noreply address
                 Linux.exec(app, "gh auth setup-git -h github.com; u=$(gh api user); "
-                        + "l=$(echo "$u" | jq -r .login); i=$(echo "$u" | jq -r .id); n=$(echo "$u" | jq -r '.name // .login'); "
-                        + "git config --global user.name "$n"; git config --global user.email "$i+$l@users.noreply.github.com"; "
+                        + "l=$(echo \"$u\" | jq -r .login); i=$(echo \"$u\" | jq -r .id); n=$(echo \"$u\" | jq -r '.name // .login'); "
+                        + "git config --global user.name \"$n\"; git config --global user.email \"$i+$l@users.noreply.github.com\"; "
                         + "git config --global init.defaultBranch main", 60);
                 step = Step.IDLE;
                 refreshInternal(app);

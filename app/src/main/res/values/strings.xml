@@ -1292,6 +1292,10 @@
     <string name="settings_github_sub">Sign in with browser, repos, git &amp; workflows</string>
     <string name="settings_skills">Skills</string>
     <string name="settings_skills_sub">Add skills from GitHub, view, enable or remove</string>
+    <string name="settings_rea">REA · Reverse Engineering</string>
+    <string name="settings_rea_sub">APK, DEX, Flutter, native .so &amp; binary analysis</string>
+    <string name="settings_android_dev">Android Development</string>
+    <string name="settings_android_dev_sub">Kotlin, Java, Gradle, Flutter, React Native &amp; SDK</string>
     <string name="settings_agents_sub">What new chats use, what’s connected, adding a plan, key or model, GitHub, download server</string>
     <string name="settings_bubble">Bubble and chat</string>
     <string name="settings_bubble_sub">Show the bubble, what a tap on it does, the panel\'s size</string>

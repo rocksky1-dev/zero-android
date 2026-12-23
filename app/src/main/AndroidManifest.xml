@@ -189,6 +189,7 @@
         <activity
             android:name=".SkillsActivity"
             android:exported="false" />
+        <activity android:name=".ZeroToolkitsActivity" android:exported="false" />
 
         <activity
             android:name=".GitHubActivity"
