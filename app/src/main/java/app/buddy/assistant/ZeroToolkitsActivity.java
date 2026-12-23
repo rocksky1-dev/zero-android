@@ -240,7 +240,7 @@ public class ZeroToolkitsActivity extends Screen {
             for (Part p : parts) {
                 cmd.append("if ").append(p.checkCmd).append("; then echo OK:").append(p.id).append("; fi; ");
             }
-            String out = Linux.exec(getApplicationContext(), cmd.toString(), 45);
+            String out = execSafe(cmd.toString(), 45);
             Set<String> found = new HashSet<>();
             for (String line : out.split("\n")) {
                 String t = line.trim();
@@ -498,7 +498,7 @@ public class ZeroToolkitsActivity extends Screen {
                 sb.append("▶ ").append(p.title).append("\n");
                 final String curLog = sb.toString();
                 runOnUiThread(() -> { lastLog = curLog; if (logView != null) logView.setText(curLog); });
-                String out = Linux.exec(getApplicationContext(), p.installCmd + " 2>&1", 600);
+                String out = execSafe(p.installCmd + " 2>&1", 600);
                 sb.append(tail(out)).append("\n");
                 final String doneLog = sb.toString();
                 runOnUiThread(() -> { lastLog = doneLog; if (logView != null) logView.setText(doneLog); });
@@ -517,7 +517,7 @@ public class ZeroToolkitsActivity extends Screen {
         lastLog = "Removing " + p.title + "…";
         render();
         new Thread(() -> {
-            String out = Linux.exec(getApplicationContext(), p.removeCmd + " 2>&1", 180);
+            String out = execSafe(p.removeCmd + " 2>&1", 180);
             runOnUiThread(() -> {
                 busy = false;
                 lastLog = tail(out);
@@ -540,7 +540,7 @@ public class ZeroToolkitsActivity extends Screen {
                 + "(java -version 2>&1 | head -n 1 || true); (gradle -v 2>/dev/null | grep '^Gradle ' || true); "
                 + "ls -d /root/android-sdk/cmdline-tools/latest 2>/dev/null || echo 'android-sdk: missing'";
         new Thread(() -> {
-            String out = Linux.exec(getApplicationContext(), cmd, 60);
+            String out = execSafe(cmd, 60);
             runOnUiThread(() -> {
                 busy = false;
                 lastLog = out.trim();
@@ -633,6 +633,14 @@ public class ZeroToolkitsActivity extends Screen {
             return sb.toString();
         } finally {
             conn.disconnect();
+        }
+    }
+
+    private String execSafe(String cmd, int timeoutSec) {
+        try {
+            return execSafe(cmd, timeoutSec);
+        } catch (Throwable e) {
+            return "Error: " + e.getMessage();
         }
     }
 

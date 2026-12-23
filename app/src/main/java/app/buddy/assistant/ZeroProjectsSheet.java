@@ -533,7 +533,7 @@ final class ZeroProjectsSheet {
                                 + "else "
                                 + "  gh repo clone \"" + targetNwo + "\" \"" + targetName + "\" 2>&1; "
                                 + "fi";
-                        String out = Linux.exec(a.getApplicationContext(), cmd, 300);
+                        String out = execSafe(a.getApplicationContext(), cmd, 300);
                         File target = new File(wsRoot, targetName);
                         a.runOnUiThread(() -> {
                             pb.setVisibility(View.GONE);
@@ -950,6 +950,14 @@ final class ZeroProjectsSheet {
                     ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         d.show();
+    }
+
+    private static String execSafe(Context c, String cmd, int timeoutSec) {
+        try {
+            return Linux.exec(c, cmd, timeoutSec);
+        } catch (Throwable e) {
+            return "Error: " + e.getMessage();
+        }
     }
 
     private static int dp(Context c, int v) {
