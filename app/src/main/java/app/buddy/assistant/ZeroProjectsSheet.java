@@ -580,7 +580,7 @@ final class ZeroProjectsSheet {
 
         // Fetch repos in background
         new Thread(() -> {
-            String raw = Linux.exec(a.getApplicationContext(),
+            String raw = execSafe(a.getApplicationContext(),
                     "gh repo list --limit 100 --json name,nameWithOwner,description,isPrivate,updatedAt 2>/dev/null", 60);
             int sIdx = raw.indexOf('[');
             int eIdx = raw.lastIndexOf(']');
