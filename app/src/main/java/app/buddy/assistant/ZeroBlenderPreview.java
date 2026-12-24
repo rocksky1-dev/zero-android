@@ -81,7 +81,7 @@ final class ZeroBlenderPreview {
         livePill.setPaddingRelative(dp(a, 8), dp(a, 4), dp(a, 8), dp(a, 4));
         livePill.setBackground(rounded(a, DARK ? 0x2E10B981 : 0xFFDCFCE7, 12));
         LinearLayout.LayoutParams lp = wrap();
-        lp.marginEnd = dp(a, 8);
+        lp.setMarginEnd(dp(a, 8));
         header.addView(livePill, lp);
 
         ImageButton close = new ImageButton(a);
@@ -142,13 +142,13 @@ final class ZeroBlenderPreview {
         FrameLayout wbCard = buildMiniCard(a, "WORKBENCH", out -> {});
         ImageView wbImg = (ImageView) wbCard.getTag();
         LinearLayout.LayoutParams wbP = new LinearLayout.LayoutParams(0, dp(a, 84), 1f);
-        wbP.marginEnd = dp(a, 6);
+        wbP.setMarginEnd(dp(a, 6));
         thumbs.addView(wbCard, wbP);
 
         FrameLayout phCard = buildMiniCard(a, "PREV HERO", out -> {});
         ImageView phImg = (ImageView) phCard.getTag();
         LinearLayout.LayoutParams phP = new LinearLayout.LayoutParams(0, dp(a, 84), 1f);
-        phP.marginStart = dp(a, 6);
+        phP.setMarginStart(dp(a, 6));
         thumbs.addView(phCard, phP);
 
         LinearLayout.LayoutParams tp = full();

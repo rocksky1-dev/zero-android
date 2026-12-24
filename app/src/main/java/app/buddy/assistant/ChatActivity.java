@@ -5087,7 +5087,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
             pv.setPaddingRelative(dp(this, 10), dp(this, 4), dp(this, 10), dp(this, 4));
             pv.setBackground(rounded(this, DARK ? 0x33F97316 : 0xFFFFEDD5, 14));
             LinearLayout.LayoutParams pvp = wrap();
-            pvp.marginStart = dp(this, 6);
+            pvp.setMarginStart(dp(this, 6));
             pv.setOnClickListener(v -> ZeroBlenderPreview.show(this));
             skillPillBar.addView(pv, pvp);
         }

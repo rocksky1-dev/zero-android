@@ -1201,7 +1201,17 @@ tool, it's not missing, call it again in your next step." > "$S/system.md"
   if [ "$v2" = 1 ]; then
     local g=$HOME/.config/opencode/AGENTS.md ocv
     ocv=$(jq -r '.version // ""' "$(dirname "$(dirname "$(readlink -f "$(command -v opencode)")")")/package.json" 2>/dev/null)
-    [ -n "$ocv" ] || ocv=$(opencode --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1) # (a standalone binary)
+    if [ -z "$ocv" ]; then
+      local ocbin ocmtime oc_cache="$HOME/.buddy/opencode-ver"
+      ocbin=$(readlink -f "$(command -v opencode)" 2>/dev/null || command -v opencode)
+      ocmtime=$(stat -c %Y "$ocbin" 2>/dev/null || echo 0)
+      if [ -s "$oc_cache" ] && [ "$(sed -n '1p' "$oc_cache")" = "$ocmtime" ]; then
+        ocv=$(sed -n '2p' "$oc_cache")
+      else
+        ocv=$(opencode --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1) # (a standalone binary)
+        [ -n "$ocv" ] && { mkdir -p "$HOME/.buddy"; printf '%s\n%s\n' "$ocmtime" "$ocv" > "$oc_cache"; }
+      fi
+    fi
     [ -n "$ocv" ] && [ "$(printf '%s\n2.3.0\n' "$ocv" | sort -V | head -1)" = 2.3.0 ] && v23=1
     if [ ! -s "$g" ] || head -1 "$g" | grep -q '^<!-- buddy -->'; then
       if [ "$v23" = 1 ]; then
@@ -1270,8 +1280,23 @@ tool, it's not missing, call it again in your next step." > "$S/system.md"
           + (if .value.window > 0 then {limit:{context:.value.window, output:([.value.window / 4, 32000] | min | floor)}}
              else {} end))))})}}' "$D/providers/$SVC.json") || return 1
   fi
+  # ZeroCode-style persistent `opencode serve` loopback daemon (avoids ~250MB Bun cold boot every message)
+  local oc_port=4096 oc_url="http://127.0.0.1:4096" oc_pid="$HOME/.buddy/opencode-serve.pid" oc_attach=0
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fsS --max-time 0.4 "$oc_url/global/health" >/dev/null 2>&1; then
+      [ -z "$SVC" ] && oc_attach=1
+    elif ! { [ -f "$oc_pid" ] && kill -0 "$(cat "$oc_pid" 2>/dev/null)" 2>/dev/null; }; then
+      mkdir -p "$HOME/.buddy"
+      nohup opencode serve --hostname 127.0.0.1 --port "$oc_port" >/root/.buddy/opencode-serve.log 2>&1 </dev/null &
+      echo $! > "$oc_pid"
+    fi
+  fi
   local args=(run --format json)
-  [ "$v2" = 1 ] && args+=(--standalone)
+  if [ "$oc_attach" = 1 ]; then
+    args+=(--attach "$oc_url")
+  elif [ "$v2" = 1 ]; then
+    args+=(--standalone)
+  fi
   # its reasoning in the output too (shown folded, see stream_opencode); measured on 2.3, which has the flag
   [ "$v23" = 1 ] && args+=(--thinking)
   [ -s "$S/opencode-session" ] && args+=(-s "$(cat "$S/opencode-session")")
