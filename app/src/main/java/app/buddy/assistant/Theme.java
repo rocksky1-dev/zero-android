@@ -117,6 +117,7 @@ final class Theme {
     static void apply(Activity a) {
         load(a);
         Window w = a.getWindow();
+        ZeroGlass.init(w.getContext());
         w.setBackgroundDrawable(ZeroGlass.waveBackground());
         w.setStatusBarColor(Ui.DARK ? Ui.BG : 0xFFF2F7FF);
         w.setNavigationBarColor(Ui.DARK ? Ui.BG : 0xFFF3F8FF); // matches flowing glass waves

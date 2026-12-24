@@ -301,11 +301,11 @@ public class OnboardingActivity extends Screen implements Account.Listener {
             r.setBackground(outlined(this, CARD, 16, on ? ACCENT : OUTLINE, on ? 2 : 1));
             if ("both".equals(o[0])) {
                 LinearLayout two = row(this);
-                TextView a = agentTile(this, "claude");
-                a.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 28), dp(this, 40)));
+                View a = agentTile(this, "claude");
+                a.setLayoutParams(new LinearLayout.LayoutParams(dp(this, 30), dp(this, 30)));
                 two.addView(a);
-                TextView b = agentTile(this, "codex");
-                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(this, 28), dp(this, 40));
+                View b = agentTile(this, "codex");
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(this, 30), dp(this, 30));
                 bp.setMarginStart(dp(this, 2));
                 two.addView(b, bp);
                 r.addView(two);

@@ -438,17 +438,54 @@ final class Ui {
 
     /** 40×40 tile with "CC" (Claude Code), "CX" (Codex), "OC" (OpenCode), "AG" (Antigravity), "GK" (Grok), "CP"
      *  (Copilot), "PI" (Pi), "MV" (Mistral Vibe), "MU" (Muse Code) or "HE" (Hermes), in the agent's color. */
-    static TextView agentTile(Context c, String backend) {
-        TextView t = text(c, "codex".equals(backend) ? "CX" : "opencode".equals(backend) ? "OC"
-                : "agy".equals(backend) ? "AG" : "grok".equals(backend) ? "GK" : "copilot".equals(backend) ? "CP"
-                : "pi".equals(backend) ? "PI" : "vibe".equals(backend) ? "MV" : "muse".equals(backend) ? "MU"
+    static int agentLogoRes(String backend) {
+        if ("opencode".equals(backend)) return R.drawable.ic_agent_opencode;
+        if ("codex".equals(backend)) return R.drawable.ic_agent_codex;
+        if ("claude".equals(backend)) return R.drawable.ic_agent_claude;
+        if ("agy".equals(backend)) return R.drawable.ic_agent_agy;
+        if ("muse".equals(backend)) return R.drawable.ic_agent_muse;
+        return 0;
+    }
+
+    static FrameLayout agentTile(Context c, String backend) {
+        FrameLayout box = new FrameLayout(c);
+        final int rPx = dp(c, 13);
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
+        int logoRes = agentLogoRes(backend);
+        if (logoRes != 0) {
+            ImageView iv = new ImageView(c);
+            iv.setImageResource(logoRes);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            box.setClipToOutline(true);
+            box.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rPx);
+                }
+            });
+            box.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // Crisp liquid-glass rim border
+            View rim = new View(c);
+            GradientDrawable rg = new GradientDrawable();
+            rg.setCornerRadius(rPx);
+            rg.setStroke(Math.max(1, dp(c, 1)), DARK ? 0x44FFFFFF : 0x330B1636);
+            rg.setColor(0x00000000);
+            rim.setBackground(rg);
+            box.addView(rim, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return box;
+        }
+        TextView t = text(c, "grok".equals(backend) ? "GK" : "copilot".equals(backend) ? "CP"
+                : "pi".equals(backend) ? "PI" : "vibe".equals(backend) ? "MV"
                 : "hermes".equals(backend) ? "HE" : "CC",
                 13, agentColor(backend));
         t.setTypeface(sans(c, 700));
         t.setGravity(Gravity.CENTER);
-        t.setBackground(rounded(c, Theme.withAlpha(agentColor(backend), 0x29), 14));
-        t.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
-        return t;
+        box.setBackground(rounded(c, Theme.withAlpha(agentColor(backend), 0x29), 13));
+        box.addView(t, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return box;
     }
 
     /**
@@ -2257,19 +2294,33 @@ final class Ui {
     // ---------------------------------------------------------------- bottom nav
 
     static final int NAV_CHATS = 0, NAV_SESSIONS = 1, NAV_SETTINGS = 2;
+    private static int lastNavTab = NAV_CHATS;
 
-    /** Chats · Sessions · Settings as a floating pill; the active item is a filled capsule with its label. */
+    /** Chats · Sessions · Settings as a floating 3D liquid-glass pill with smooth sliding active capsule. */
     static LinearLayout bottomNav(Activity a, int active, int sessionsBadge) {
+        final int prevTab = lastNavTab;
+        lastNavTab = active;
+
+        FrameLayout pillFrame = new FrameLayout(a);
+        pillFrame.setBackground(ZeroGlass.navPill(a));
+        pillFrame.setElevation(dp(a, DARK ? 10 : 8));
+        pillFrame.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
+        pillFrame.setClipToPadding(false);
+
+        // Smooth sliding glass indicator capsule behind the 3 tab items
+        final View slider = new View(a);
+        slider.setBackground(ZeroGlass.activeChip(a, 28));
+        pillFrame.addView(slider, new FrameLayout.LayoutParams(0, dp(a, 54)));
+
         LinearLayout bar = row(a);
         bar.setGravity(Gravity.CENTER);
-        bar.setPaddingRelative(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
-        bar.setBackground(ZeroGlass.navPill(a));
-        bar.setElevation(dp(a, DARK ? 8 : 6));
+
         Object[][] items = {
                 {R.drawable.ms_chat_bubble, a.getString(R.string.ui_nav_chats), MainActivity.class},
                 {R.drawable.ms_terminal, a.getString(R.string.ui_nav_sessions), MonitorActivity.class},
                 {R.drawable.ms_tune, a.getString(R.string.ui_nav_settings), SetupActivity.class},
         };
+        final View[] tabs = new View[items.length];
         for (int i = 0; i < items.length; i++) {
             final int idx = i;
             boolean on = i == active;
@@ -2277,15 +2328,14 @@ final class Ui {
             it.setGravity(Gravity.CENTER);
             it.setPaddingRelative(dp(a, 4), 0, dp(a, 4), 0);
             it.setMinimumHeight(dp(a, 54));
-            if (on) it.setBackground(ZeroGlass.activeChip(a, 28));
-            else it.setBackgroundResource(ripple(a, true));
+            it.setBackgroundColor(0x00000000);
             FrameLayout iconBox = new FrameLayout(a);
-            iconBox.addView(icon(a, (Integer) items[i][0], on ? TEXT : MUTED, 18),
-                    new FrameLayout.LayoutParams(dp(a, 18), dp(a, 18), Gravity.CENTER));
+            iconBox.addView(icon(a, (Integer) items[i][0], on ? (DARK ? 0xFFFFFFFF : ZeroGlass.SKY_DEEP) : MUTED, 19),
+                    new FrameLayout.LayoutParams(dp(a, 19), dp(a, 19), Gravity.CENTER));
             it.addView(iconBox, new LinearLayout.LayoutParams(dp(a, 22), dp(a, 22)));
-            TextView label = single(text(a, (String) items[i][1], 12, on ? TEXT : MUTED));
-            label.setTypeface(sans(a, on ? 600 : 500));
-            label.setPaddingRelative(dp(a, 4), 0, 0, 0);
+            TextView label = single(text(a, (String) items[i][1], 12, on ? (DARK ? 0xFFFFFFFF : ZeroGlass.NAVY_TEXT) : MUTED));
+            label.setTypeface(sans(a, on ? 700 : 500));
+            label.setPaddingRelative(dp(a, 5), 0, 0, 0);
             it.addView(label);
             if (i == NAV_SESSIONS && sessionsBadge > 0) {
                 TextView b = text(a, String.valueOf(sessionsBadge), 11, ON_ACCENT);
@@ -2302,22 +2352,55 @@ final class Ui {
             ZeroMotion.pressBounce(it);
             it.setOnClickListener(v -> {
                 if (idx == active) return;
-                Intent in = new Intent(a, (Class<?>) items[idx][2]).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-                // Chats is the root: go back to it instead of stacking another copy
-                if (idx == NAV_CHATS) in.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                a.startActivity(in);
-                a.overridePendingTransition(0, 0);
-                if (!(a instanceof MainActivity)) a.finish();
+                // Instant visual slide feedback before switching screen
+                float targetX = tabs[idx].getX();
+                slider.animate()
+                        .translationX(targetX)
+                        .setDuration(190)
+                        .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f))
+                        .start();
+                v.postDelayed(() -> {
+                    Intent in = new Intent(a, (Class<?>) items[idx][2]).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    if (idx == NAV_CHATS) in.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    a.startActivity(in);
+                    a.overridePendingTransition(0, 0);
+                    if (!(a instanceof MainActivity)) a.finish();
+                }, 110);
             });
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, dp(a, 56), 1);
+            tabs[i] = it;
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, dp(a, 54), 1);
             if (i > 0) ip.setMarginStart(dp(a, 4));
             bar.addView(it, ip);
         }
+        pillFrame.addView(bar, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 54)));
+
+        // Measure & smoothly glide capsule from previous tab to active tab on open
+        bar.post(() -> {
+            try {
+                int w = tabs[active].getWidth();
+                if (w <= 0) return;
+                ViewGroup.LayoutParams slp = slider.getLayoutParams();
+                slp.width = w;
+                slider.setLayoutParams(slp);
+                float startX = (prevTab >= 0 && prevTab < tabs.length) ? tabs[prevTab].getX() : tabs[active].getX();
+                float endX = tabs[active].getX();
+                slider.setTranslationX(startX);
+                if (Math.abs(endX - startX) > 2f) {
+                    slider.animate()
+                            .translationX(endX)
+                            .setDuration(260)
+                            .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f))
+                            .start();
+                }
+            } catch (Throwable ignored) {}
+        });
+
         LinearLayout wrap = column(a);
         wrap.setBackgroundColor(0x00000000);
-        wrap.setPaddingRelative(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 14));
+        wrap.setPaddingRelative(dp(a, 14), dp(a, 8), dp(a, 14), dp(a, 16));
         wrap.setClipToPadding(false);
-        wrap.addView(bar, full());
+        wrap.addView(pillFrame, full());
         return wrap;
     }
 }

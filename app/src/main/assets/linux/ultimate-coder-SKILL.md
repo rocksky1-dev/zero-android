@@ -25,7 +25,11 @@ Zero automatically downloads these 3 repositories into `/opt/zero-skills/ultimat
 ### 1. Android App
 1. Read matching skill files from `/opt/zero-skills/ultimate-coder/repos/android-skills` for the requested component (Compose UI, Navigation, ViewModel/State, Gradle, WorkManager, Camera, etc.).
 2. Combine with **UI/UX Pro Max** color, contrast, typography, and spacing rules for crisp Material 3 screens.
-3. Keep code clean, crash-safe (no silent swallowed errors, proper lifecycle/thread handling, checked permissions), and verify build/syntax before finishing.
+3. **Custom App Logo / Launcher Icon (MANDATORY):** Whenever creating a new Android app (unless the user already provides a logo), **design and generate a clean, original app logo yourself** matching the app's name, theme, and color palette — **never** leave the default Android Studio template/green robot icon!
+   - Create adaptive icon XMLs (`res/mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`) with crisp custom foreground (`res/drawable/ic_launcher_foreground.xml` — kept safely inside the 66dp/108dp safe zone) and matching background (`res/drawable/ic_launcher_background.xml` with solid or subtle gradient).
+   - Also generate fallback PNG launcher icons (`ic_launcher.png` & `ic_launcher_round.png`) across `mipmap-mdpi` (48×48), `hdpi` (72×72), `xhdpi` (96×96), `xxhdpi` (144×144), and `xxxhdpi` (192×192) when Python/Pillow or image tools are available.
+   - Wire both `android:icon="@mipmap/ic_launcher"` and `android:roundIcon="@mipmap/ic_launcher_round"` properly in `AndroidManifest.xml`, and validate the XML before finishing.
+4. Keep code clean, crash-safe (no silent swallowed errors, proper lifecycle/thread handling, checked permissions), and verify build/syntax before finishing.
 
 ### 2. Website / Web App / Dashboard
 1. Pull design system, layout patterns, palette, font pairing, and component checklists from `/opt/zero-skills/ultimate-coder/repos/ui-ux-pro-max-skill`.

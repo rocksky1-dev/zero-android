@@ -522,7 +522,9 @@ final class ZeroSkillPicker {
                     + "(android-skills, ui-ux-pro-max-skill, awesome-gamedev-agent-skills). "
                     + "Automatically pick and read the matching skill docs, templates, design rules, and assets "
                     + "from those folders for Android apps, websites, or games — "
-                    + "do NOT re-download repos that already exist there.\n\n"
+                    + "do NOT re-download repos that already exist there. "
+                    + "For Android apps, ALWAYS design and set a custom app logo/launcher icon yourself "
+                    + "(adaptive ic_launcher/ic_launcher_round XML + PNG fallbacks wired in AndroidManifest.xml — never default template icon).\n\n"
                     + userText;
         }
         if ("blender-3d".equals(item.id)) {

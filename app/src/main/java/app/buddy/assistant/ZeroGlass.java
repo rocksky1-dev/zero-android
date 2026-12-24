@@ -1,8 +1,9 @@
 package app.buddy.assistant;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -17,98 +18,203 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 
 /**
- * Zero liquid-glass visual system matching the approved pearl-white and sky-blue glass wave theme.
- * Falls back cleanly to a dark navy translucent surface when Dark mode is selected.
+ * iOS 27 3D Liquid Glass visual system for Zero (Light: Frosted Ice, Dark: Obsidian Midnight).
+ * - Renders the real fluid silk-glass wallpapers (bg_liquid_light / bg_liquid_dark) with crisp center-crop.
+ * - Multi-layer translucent frosted glass cards with inner specular top-bevel highlights & subtle refraction rims.
+ * - Glossy 3D water-drop sapphire primary buttons and luminous active slider capsules.
  */
 final class ZeroGlass {
-    static final int NAVY_TEXT = 0xFF0B1636;
-    static final int NAVY_TEXT2 = 0xFF334566;
-    static final int NAVY_MUTED = 0xFF667899;
-    static final int SKY_PRIMARY = 0xFF1A7CFF;
-    static final int SKY_BRIGHT = 0xFF47A7FF;
-    static final int SKY_DEEP = 0xFF1565F5;
-    static final int PEARL_BG = 0xFFF7FAFF;
+    static final int NAVY_TEXT = 0xFF0A1633;
+    static final int NAVY_TEXT2 = 0xFF334768;
+    static final int NAVY_MUTED = 0xFF64799B;
+    static final int SKY_PRIMARY = 0xFF167BFF;
+    static final int SKY_BRIGHT = 0xFF4BB4FF;
+    static final int SKY_DEEP = 0xFF0C5CF2;
+    static final int PEARL_BG = 0xFFF4F8FF;
+
+    private static volatile Context appCtx;
+    private static volatile Bitmap lightWall;
+    private static volatile Bitmap darkWall;
 
     private ZeroGlass() {
     }
 
-    /** Full-screen pearl-white background with translucent flowing sky-blue glass waves. */
-    static Drawable waveBackground() {
-        return new WaveBackgroundDrawable(Ui.DARK);
+    /** Call once early (Theme.apply / MainActivity.onCreate) so wallpaper backgrounds load everywhere. */
+    static void init(Context c) {
+        if (c != null && appCtx == null) {
+            appCtx = c.getApplicationContext();
+        }
     }
 
-    /** Sculpted frosted white-blue liquid glass pill or card with crisp specular rim. */
-    static Drawable glassSurface(Context c, int radiusDp) {
-        if (Ui.DARK) {
-            GradientDrawable d = new GradientDrawable();
-            d.setColor(0xE0161F33);
-            d.setCornerRadius(Ui.dp(c, radiusDp));
-            d.setStroke(Math.max(1, Ui.dp(c, 1)), 0x336CAEFF);
-            return d;
+    private static Bitmap wallBitmap(boolean dark) {
+        Context c = appCtx;
+        if (c == null) return null;
+        try {
+            if (dark) {
+                if (darkWall == null || darkWall.isRecycled()) {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inPreferredConfig = Bitmap.Config.RGB_565;
+                    darkWall = BitmapFactory.decodeResource(c.getResources(), R.drawable.bg_liquid_dark, o);
+                }
+                return darkWall;
+            } else {
+                if (lightWall == null || lightWall.isRecycled()) {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inPreferredConfig = Bitmap.Config.RGB_565;
+                    lightWall = BitmapFactory.decodeResource(c.getResources(), R.drawable.bg_liquid_light, o);
+                }
+                return lightWall;
+            }
+        } catch (Throwable ignored) {
+            return null;
         }
+    }
+
+    /** Full-screen fluid iOS 27 liquid-glass wallpaper (auto-switches between Light & Dark). */
+    static Drawable waveBackground() {
+        return new FluidBackdropDrawable(Ui.DARK);
+    }
+
+    /** Full-screen fluid iOS 27 liquid-glass wallpaper using provided Context. */
+    static Drawable waveBackground(Context c) {
+        init(c);
+        return new FluidBackdropDrawable(Ui.DARK);
+    }
+
+    /** Sculpted 3D frosted crystal-glass card or pill with specular inner-bevel rim highlights. */
+    static Drawable glassSurface(Context c, int radiusDp) {
+        init(c);
         float r = Ui.dp(c, radiusDp);
-        // Outer subtle cool blue-silver border + soft translucent glass fill
+        int inset = Math.max(1, Ui.dp(c, 1));
+        if (Ui.DARK) {
+            // Smoked translucent obsidian glass base
+            GradientDrawable base = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xC2131F36, 0xAE0C162A, 0xC4101C32});
+            base.setCornerRadius(r);
+            base.setStroke(inset, 0x4288BCFF);
+
+            // Razor-sharp top ice-white specular rim
+            GradientDrawable topSheen = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0x38FFFFFF, 0x0CFFFFFF, 0x00FFFFFF});
+            topSheen.setCornerRadius(r);
+
+            // Subtle bottom inner depth
+            GradientDrawable bottomGlow = new GradientDrawable(
+                    GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0x184896FF, 0x00000000, 0x00000000});
+            bottomGlow.setCornerRadius(r);
+
+            LayerDrawable layer = new LayerDrawable(new Drawable[]{base, topSheen, bottomGlow});
+            layer.setLayerInset(1, inset, inset, inset, inset);
+            layer.setLayerInset(2, inset, inset, inset, inset);
+            return layer;
+        }
+
+        // Light mode: thick frosted pearl-ice crystal glass
         GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xF2FFFFFF, 0xE6F2F8FF, 0xEDF8FCFF});
+                new int[]{0xDEFFFFFF, 0xC6EFF6FF, 0xD8F8FCFF});
         base.setCornerRadius(r);
-        base.setStroke(Math.max(1, Ui.dp(c, 1)), 0x70BCD7FA);
+        base.setStroke(inset, 0x85BBD7FA);
 
-        // Inner crisp white specular top rim
-        GradientDrawable sheen = new GradientDrawable(
+        // Bright white top-edge specular reflection
+        GradientDrawable topSheen = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x99FFFFFF, 0x1AFFFFFF, 0x00FFFFFF});
-        sheen.setCornerRadius(r);
-        LayerDrawable layer = new LayerDrawable(new Drawable[]{base, sheen});
-        int inset = Math.max(1, Ui.dp(c, 1));
+                new int[]{0xD8FFFFFF, 0x26FFFFFF, 0x00FFFFFF});
+        topSheen.setCornerRadius(r);
+
+        // Soft bottom refraction tint
+        GradientDrawable bottomEdge = new GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x1C6A9FD8, 0x00FFFFFF, 0x00FFFFFF});
+        bottomEdge.setCornerRadius(r);
+
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{base, topSheen, bottomEdge});
         layer.setLayerInset(1, inset, inset, inset, inset);
+        layer.setLayerInset(2, inset, inset, inset, inset);
         return layer;
     }
 
-    /** Floating bottom navigation pill in frosted liquid glass. */
+    /** Floating bottom navigation dock in thick curved 3D liquid glass. */
     static Drawable navPill(Context c) {
-        return glassSurface(c, 34);
+        return glassSurface(c, 36);
     }
 
-    /** Composer pill matching the sculpted frosted glass input bar. */
+    /** Composer pill matching the sculpted frosted liquid-glass input bar. */
     static Drawable composerPill(Context c) {
         return glassSurface(c, 36);
     }
 
-    /** Grouped list card surface in frosted glass. */
+    /** Grouped list card surface in 3D frosted liquid glass. */
     static Drawable cardGroup(Context c) {
-        return glassSurface(c, 22);
+        return glassSurface(c, 24);
     }
 
-    /** Active tab/chip capsule with subtle sky-blue liquid tint. */
+    /** Luminous 3D liquid-glass active tab/slider capsule. */
     static Drawable activeChip(Context c, int radiusDp) {
-        GradientDrawable d = new GradientDrawable(
+        float r = Ui.dp(c, radiusDp);
+        int inset = Math.max(1, Ui.dp(c, 1));
+        if (Ui.DARK) {
+            GradientDrawable base = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[]{0x7A2186FF, 0x521759C4});
+            base.setCornerRadius(r);
+            base.setStroke(inset, 0x8889C8FF);
+
+            GradientDrawable sheen = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0x55FFFFFF, 0x0DFFFFFF, 0x00FFFFFF});
+            sheen.setCornerRadius(r);
+            LayerDrawable layer = new LayerDrawable(new Drawable[]{base, sheen});
+            layer.setLayerInset(1, inset, inset, inset, inset);
+            return layer;
+        }
+        GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                Ui.DARK
-                        ? new int[]{0x551A7CFF, 0x3347A7FF}
-                        : new int[]{0x38289BFF, 0x2467B8FF});
-        d.setCornerRadius(Ui.dp(c, radiusDp));
-        d.setStroke(Math.max(1, Ui.dp(c, 1)), Ui.DARK ? 0x665FA8FF : 0x554FA3FF);
-        return d;
+                new int[]{0xD8D6EBFF, 0xB8C3E1FF});
+        base.setCornerRadius(r);
+        base.setStroke(inset, 0xCCFFFFFF);
+
+        GradientDrawable sheen = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xB8FFFFFF, 0x22FFFFFF, 0x00FFFFFF});
+        sheen.setCornerRadius(r);
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{base, sheen});
+        layer.setLayerInset(1, inset, inset, inset, inset);
+        return layer;
     }
 
-    /** Vibrant glossy sky-blue pill/button matching the primary Mic and Approve actions. */
+    /** Glossy 3D water-drop sapphire pill/button (matches "+ New chat" and primary actions). */
     static Drawable primaryGloss(Context c, int radiusDp) {
-        GradientDrawable d = new GradientDrawable(
+        float r = Ui.dp(c, radiusDp);
+        int inset = Math.max(1, Ui.dp(c, 1));
+        GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{SKY_BRIGHT, SKY_PRIMARY, SKY_DEEP});
-        d.setCornerRadius(Ui.dp(c, radiusDp));
-        d.setStroke(Math.max(1, Ui.dp(c, 1)), 0x80FFFFFF);
-        return d;
+        base.setCornerRadius(r);
+        base.setStroke(inset, 0x99FFFFFF);
+
+        GradientDrawable arc = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x96FFFFFF, 0x1AFFFFFF, 0x00FFFFFF});
+        arc.setCornerRadius(r);
+
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{base, arc});
+        layer.setLayerInset(1, inset * 2, inset, inset * 2, Math.max(inset, Ui.dp(c, 12)));
+        return layer;
     }
 
-    private static final class WaveBackgroundDrawable extends Drawable {
+    private static final class FluidBackdropDrawable extends Drawable {
         private final boolean dark;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint washPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private final RectF rect = new RectF();
+        private final Rect src = new Rect();
+        private final RectF dst = new RectF();
 
-        WaveBackgroundDrawable(boolean dark) {
+        FluidBackdropDrawable(boolean dark) {
             this.dark = dark;
         }
 
@@ -119,92 +225,48 @@ final class ZeroGlass {
             float h = b.height();
             if (w <= 0 || h <= 0) return;
 
-            // Base canvas gradient
+            Bitmap bmp = wallBitmap(dark);
+            if (bmp != null && !bmp.isRecycled()) {
+                // CENTER_CROP wallpaper drawing
+                int bw = bmp.getWidth();
+                int bh = bmp.getHeight();
+                float scale = Math.max(w / bw, h / bh);
+                float cropW = w / scale;
+                float cropH = h / scale;
+                int left = Math.max(0, Math.round((bw - cropW) / 2f));
+                int top = Math.max(0, Math.round((bh - cropH) / 2f));
+                src.set(left, top, Math.min(bw, Math.round(left + cropW)), Math.min(bh, Math.round(top + cropH)));
+                dst.set(b);
+                canvas.drawBitmap(bmp, src, dst, paint);
+
+                // Very subtle readability wash so glass cards pop cleanly
+                washPaint.setColor(dark ? 0x18060D1E : 0x18F8FBFF);
+                canvas.drawRect(b, washPaint);
+                return;
+            }
+
+            // Procedural fallback if bitmap isn't ready yet
             paint.setStyle(Paint.Style.FILL);
             paint.setShader(new LinearGradient(0, 0, w, h,
-                    dark ? new int[]{0xFF0A1124, 0xFF0D1730, 0xFF091022}
-                            : new int[]{0xFFFAFCFF, 0xFFFFFFFF, 0xFFF3F8FF},
+                    dark ? new int[]{0xFF060D1E, 0xFF0B1730, 0xFF070F22}
+                            : new int[]{0xFFF4F8FF, 0xFFFFFFFF, 0xFFEAF3FF},
                     null, Shader.TileMode.CLAMP));
             canvas.drawRect(b, paint);
 
-            // Soft ambient top-left glow
-            paint.setShader(new RadialGradient(w * 0.08f, h * 0.06f, Math.max(w, h) * 0.55f,
-                    dark ? new int[]{0x2E1A7CFF, 0x001A7CFF} : new int[]{0x426BB8FF, 0x00D8ECFF},
+            paint.setShader(new RadialGradient(w * 0.10f, h * 0.08f, Math.max(w, h) * 0.55f,
+                    dark ? new int[]{0x381A7CFF, 0x001A7CFF} : new int[]{0x426BB8FF, 0x00D8ECFF},
                     null, Shader.TileMode.CLAMP));
             canvas.drawRect(b, paint);
 
-            // Flowing top-left outer wave ribbon
             path.reset();
             path.moveTo(0, 0);
             path.lineTo(w * 0.72f, 0);
             path.cubicTo(w * 0.62f, h * 0.12f, w * 0.34f, h * 0.24f, 0, h * 0.31f);
             path.close();
             paint.setShader(new LinearGradient(0, 0, w * 0.65f, h * 0.28f,
-                    dark ? new int[]{0x241D7BFF, 0x0B4DA8FF} : new int[]{0x3D9CC9FF, 0x18CBE3FF},
+                    dark ? new int[]{0x281D7BFF, 0x0B4DA8FF} : new int[]{0x3D9CC9FF, 0x18CBE3FF},
                     null, Shader.TileMode.CLAMP));
             canvas.drawPath(path, paint);
-
-            // Flowing top-left inner crisp glass edge wave
-            path.reset();
-            path.moveTo(0, 0);
-            path.lineTo(w * 0.48f, 0);
-            path.cubicTo(w * 0.36f, h * 0.13f, w * 0.22f, h * 0.20f, 0, h * 0.24f);
-            path.close();
-            paint.setShader(new LinearGradient(0, 0, w * 0.45f, h * 0.22f,
-                    dark ? new int[]{0x2E3F96FF, 0x081A7CFF} : new int[]{0x5280B8FF, 0x1ADCEEFF},
-                    null, Shader.TileMode.CLAMP));
-            canvas.drawPath(path, paint);
-
-            // Subtle white rim line along top-left wave
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(2f, w * 0.004f));
-            paint.setColor(dark ? 0x267AB8FF : 0x99FFFFFF);
-            path.reset();
-            path.moveTo(w * 0.48f, 0);
-            path.cubicTo(w * 0.36f, h * 0.13f, w * 0.22f, h * 0.20f, 0, h * 0.24f);
-            canvas.drawPath(path, paint);
-
-            // Bottom-right sweeping glass wave outer
-            paint.setStyle(Paint.Style.FILL);
-            path.reset();
-            path.moveTo(w, h);
-            path.lineTo(w, h * 0.62f);
-            path.cubicTo(w * 0.72f, h * 0.63f, w * 0.48f, h * 0.79f, w * 0.40f, h);
-            path.close();
-            paint.setShader(new LinearGradient(w * 0.45f, h, w, h * 0.65f,
-                    dark ? new int[]{0x241A7CFF, 0x0A4AA5FF} : new int[]{0x3894C5FF, 0x14D4EAFF},
-                    null, Shader.TileMode.CLAMP));
-            canvas.drawPath(path, paint);
-
-            // Bottom-right sweeping glass wave inner
-            path.reset();
-            path.moveTo(w, h);
-            path.lineTo(w, h * 0.71f);
-            path.cubicTo(w * 0.79f, h * 0.73f, w * 0.62f, h * 0.85f, w * 0.56f, h);
-            path.close();
-            paint.setShader(new LinearGradient(w * 0.58f, h, w, h * 0.72f,
-                    dark ? new int[]{0x303591FF, 0x0E1A7CFF} : new int[]{0x4A7CB6FF, 0x22E2F2FF},
-                    null, Shader.TileMode.CLAMP));
-            canvas.drawPath(path, paint);
-
-            // Crisp specular rim on bottom-right wave
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(2f, w * 0.004f));
-            paint.setColor(dark ? 0x267AB8FF : 0xB3FFFFFF);
-            path.reset();
-            path.moveTo(w, h * 0.71f);
-            path.cubicTo(w * 0.79f, h * 0.73f, w * 0.62f, h * 0.85f, w * 0.56f, h);
-            canvas.drawPath(path, paint);
-
-            // Soft bottom-right ambient radial glow
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(w * 0.88f, h * 0.88f, Math.max(w, h) * 0.42f,
-                    dark ? new int[]{0x262988FF, 0x001A7CFF} : new int[]{0x2E74B9FF, 0x00FFFFFF},
-                    null, Shader.TileMode.CLAMP));
-            rect.set(b);
-            canvas.drawRect(rect, paint);
             paint.setShader(null);
         }
 

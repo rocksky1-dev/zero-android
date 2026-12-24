@@ -62,7 +62,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
             head.addView(close, new LayoutParams(dp(a, 40), dp(a, 40)));
         }
         LinearLayout titles = column(a);
-        TextView label = text(a, a.getString(R.string.browser_live_title), 11.5f, 0xFF059669);
+        TextView label = text(a, a.getString(R.string.browser_live_title), 11, 0xFF059669);
         label.setTypeface(sans(a, 600));
         label.setLetterSpacing(0.06f);
         titles.addView(label);

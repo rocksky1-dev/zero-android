@@ -81,6 +81,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 2);
         }
         FrameLayout root = new FrameLayout(this);
+        ZeroGlass.init(this);
         root.setBackground(ZeroGlass.waveBackground());
         root.setFitsSystemWindows(true);
         LinearLayout column = column(this);

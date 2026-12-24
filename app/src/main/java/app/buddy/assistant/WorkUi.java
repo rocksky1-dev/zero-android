@@ -775,7 +775,7 @@ final class WorkUi {
             bp.setMarginEnd(dp(c, 6));
             head.addView(bulb, bp);
 
-            headline = text(c, "Thinking process", 12.5f, MUTED);
+            headline = text(c, "Thinking process", 12, MUTED);
             headline.setSingleLine(true);
             headline.setEllipsize(android.text.TextUtils.TruncateAt.END);
             head.addView(headline, weight1());

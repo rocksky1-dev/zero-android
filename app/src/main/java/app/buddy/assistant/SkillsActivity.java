@@ -77,8 +77,63 @@ public class SkillsActivity extends Screen {
         render();
     }
 
+    /** Real sync with Chat's ZeroSkillPicker: shows every installed Zero repo-backed skill right in Settings. */
+    private void addZeroSkillsSyncSection() {
+        List<ZeroSkillPicker.SkillItem> installed = new ArrayList<>();
+        for (ZeroSkillPicker.SkillItem item : ZeroSkillPicker.CATALOG) {
+            if (item.isInstalled(this)) installed.add(item);
+        }
+        LinearLayout card = column(this);
+        card.setPaddingRelative(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12));
+        card.setBackground(ZeroGlass.cardGroup(this));
+        LinearLayout hdr = row(this);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView h = title(this, "Zero Chat Skills", 15);
+        hdr.addView(h, weight1());
+        TextView badge = text(this, installed.size() + " synced", 11, installed.isEmpty() ? MUTED : OK);
+        badge.setTypeface(sans(this, 700));
+        badge.setPaddingRelative(dp(this, 8), dp(this, 3), dp(this, 8), dp(this, 3));
+        badge.setBackground(rounded(this, installed.isEmpty() ? CARD2 : 0x2210B981, 10));
+        hdr.addView(badge);
+        card.addView(hdr, full());
+
+        if (installed.isEmpty()) {
+            TextView none = text(this, "Skills installed from Chat (+) will automatically sync here.", 12, MUTED);
+            none.setPaddingRelative(0, dp(this, 6), 0, dp(this, 8));
+            card.addView(none, full());
+        } else {
+            for (ZeroSkillPicker.SkillItem item : installed) {
+                LinearLayout sr = row(this);
+                sr.setGravity(Gravity.CENTER_VERTICAL);
+                sr.setPaddingRelative(0, dp(this, 8), 0, dp(this, 4));
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setImageResource(item.iconRes);
+                sr.addView(iv, new LinearLayout.LayoutParams(dp(this, 26), dp(this, 26)));
+                LinearLayout info = column(this);
+                info.setPaddingRelative(dp(this, 10), 0, dp(this, 8), 0);
+                info.addView(title(this, item.title, 14));
+                info.addView(text(this, item.installedRepoCount(this) + "/" + item.repos.length + " repos • Synced from Chat", 11, MUTED));
+                sr.addView(info, weight1());
+                TextView ok = text(this, "✓ Installed", 11, OK);
+                ok.setTypeface(sans(this, 700));
+                sr.addView(ok);
+                card.addView(sr, full());
+            }
+        }
+        Button manage = button(this, "Browse Chat Skills →", false);
+        manage.setOnClickListener(v -> ZeroSkillPicker.show(this, null));
+        LinearLayout.LayoutParams mp = full();
+        mp.topMargin = dp(this, 8);
+        card.addView(manage, mp);
+
+        LinearLayout.LayoutParams cp = full();
+        cp.bottomMargin = dp(this, 14);
+        body.addView(card, cp);
+    }
+
     private void render() {
         body.removeAllViews();
+        addZeroSkillsSyncSection();
         addGithubSkillsCard();
         body.addView(text(this, getString(R.string.skills_intro), 13, MUTED), full());
         if (!Linux.installed(this)) {

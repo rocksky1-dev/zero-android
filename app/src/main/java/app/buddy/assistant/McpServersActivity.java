@@ -63,8 +63,68 @@ public class McpServersActivity extends Screen {
         render();
     }
 
+    /** Real sync with Chat's ZeroMcpPicker: shows GitHub, Notion, Google OAuth & all connected MCP apps here. */
+    private void addZeroMcpSyncSection() {
+        List<ZeroMcpPicker.ServerItem> connected = new ArrayList<>();
+        for (ZeroMcpPicker.ServerItem item : ZeroMcpPicker.CATALOG) {
+            if (ZeroMcpPicker.isConnected(this, item)) connected.add(item);
+        }
+        LinearLayout card = column(this);
+        card.setPaddingRelative(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12));
+        card.setBackground(ZeroGlass.cardGroup(this));
+        LinearLayout hdr = row(this);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        hdr.addView(title(this, "Connected Apps (MCP)", 15), weight1());
+        TextView badge = text(this, connected.size() + " synced", 11, connected.isEmpty() ? MUTED : OK);
+        badge.setTypeface(sans(this, 700));
+        badge.setPaddingRelative(dp(this, 8), dp(this, 3), dp(this, 8), dp(this, 3));
+        badge.setBackground(rounded(this, connected.isEmpty() ? CARD2 : 0x2210B981, 10));
+        hdr.addView(badge);
+        card.addView(hdr, full());
+
+        if (connected.isEmpty()) {
+            TextView none = text(this, "GitHub, Notion, Drive & MCP apps added in Chat automatically appear here.", 12, MUTED);
+            none.setPaddingRelative(0, dp(this, 6), 0, dp(this, 8));
+            card.addView(none, full());
+        } else {
+            for (ZeroMcpPicker.ServerItem item : connected) {
+                LinearLayout sr = row(this);
+                sr.setGravity(Gravity.CENTER_VERTICAL);
+                sr.setPaddingRelative(0, dp(this, 8), 0, dp(this, 4));
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setImageResource(item.iconRes);
+                sr.addView(iv, new LinearLayout.LayoutParams(dp(this, 26), dp(this, 26)));
+                LinearLayout info = column(this);
+                info.setPaddingRelative(dp(this, 10), 0, dp(this, 8), 0);
+                info.addView(title(this, item.name, 14));
+                String sub = "Synced from Chat • Connected";
+                if ("github".equals(item.id) && GitHub.login != null && !GitHub.login.isEmpty()) {
+                    int pub = GitHub.publicRepos >= 0 ? GitHub.publicRepos : 0;
+                    int priv = GitHub.privateRepos >= 0 ? GitHub.privateRepos : 0;
+                    sub = "@" + GitHub.login + (GitHub.publicRepos >= 0 || GitHub.privateRepos >= 0 ? (" • " + (pub + priv) + " repos") : " • Connected");
+                }
+                info.addView(text(this, sub, 11, MUTED));
+                sr.addView(info, weight1());
+                TextView ok = text(this, "✓ Active", 11, OK);
+                ok.setTypeface(sans(this, 700));
+                sr.addView(ok);
+                card.addView(sr, full());
+            }
+        }
+        Button browse = button(this, "Browse MCP Connectors →", false);
+        browse.setOnClickListener(v -> ZeroMcpPicker.show(this));
+        LinearLayout.LayoutParams bp = full();
+        bp.topMargin = dp(this, 8);
+        card.addView(browse, bp);
+
+        LinearLayout.LayoutParams cp = full();
+        cp.bottomMargin = dp(this, 14);
+        body.addView(card, cp);
+    }
+
     private void render() {
         body.removeAllViews();
+        addZeroMcpSyncSection();
         body.addView(text(this, getString(R.string.mcp_intro), 13, MUTED), full());
         List<McpServers.S> all = new ArrayList<>(McpServers.all());
         if (all.isEmpty()) body.addView(text(this, getString(R.string.mcp_none), 15, TEXT), gap(18));
