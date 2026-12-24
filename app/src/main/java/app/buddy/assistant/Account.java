@@ -1089,7 +1089,7 @@ final class Account {
                                 + " rm -f /tmp/agy-install.sh /root/.cache/* 2>/dev/null;"
                                 + " printf '%s\n' \"$out\" | tail -8;"
                                 + " [ -x " + AGY_BIN + " ] && " + AGY_BIN + " --version && echo AGENT_OK"
-                                + " || { printf '%s\n' \"$out\" | grep -qi 'glibc\|musl' && echo AGY_GLIBC_BLOCK; }", 1800);
+                                + " || { printf '%s\n' \"$out\" | grep -qiE 'glibc|musl' && echo AGY_GLIBC_BLOCK; }", 1800);
                     } finally {
                         agyDone.set(true);
                     }

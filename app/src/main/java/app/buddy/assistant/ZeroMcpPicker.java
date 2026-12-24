@@ -59,7 +59,7 @@ final class ZeroMcpPicker {
     static final List<ServerItem> CATALOG = new ArrayList<>();
     static {
         CATALOG.add(new ServerItem("github", "GitHub", "Repositories, issues and more.",
-                R.drawable.ic_zero_github, "", "Personal Access Token", "ghp_...",
+                R.drawable.ic_mcp_github, "", "Personal Access Token", "ghp_...",
                 "Built-in GitHub integration — tap to open."));
         CATALOG.add(new ServerItem("notion", "Notion", "Notes, pages and knowledge.",
                 R.drawable.ic_mcp_notion, "https://mcp.notion.com/mcp",
@@ -96,7 +96,7 @@ final class ZeroMcpPicker {
 
     static boolean isConnected(Activity a, ServerItem item) {
         if ("github".equals(item.id)) {
-            return false; // GitHub opens its own native status screen
+            return GitHub.login != null && !GitHub.login.isEmpty();
         }
         if (ZeroOAuth.isGoogleService(item.id) && ZeroOAuth.isGoogleConnected(a, item.id)) {
             return true;
@@ -213,6 +213,11 @@ final class ZeroMcpPicker {
         root.addView(manage, full());
 
         sheet[0] = bottomSheet(a, root);
+        sheet[0].setOnDismissListener(di -> GitHub.setListener(null));
+        GitHub.setListener(() -> a.runOnUiThread(() -> {
+            if (!a.isFinishing()) render[0].run();
+        }));
+        GitHub.prefetch(a);
         sheet[0].show();
     }
 
@@ -235,7 +240,8 @@ final class ZeroMcpPicker {
         card.setBackground(bg);
 
         FrameLayout tile = new FrameLayout(a);
-        tile.setBackground(rounded(a, DARK ? 0x28FFFFFF : 0xFFFFFFFF, 14));
+        boolean lightBadge = "github".equals(item.id) || "notion".equals(item.id);
+        tile.setBackground(rounded(a, lightBadge ? 0xFFFFFFFF : (DARK ? 0x28FFFFFF : 0xFFFFFFFF), 14));
         ImageView logo = new ImageView(a);
         logo.setImageResource(item.iconRes);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -247,7 +253,11 @@ final class ZeroMcpPicker {
         TextView t = text(a, item.name, 15, TEXT);
         t.setTypeface(sans(a, 700));
         info.addView(t);
-        info.addView(text(a, item.subtitle, 12, MUTED));
+        String subTxt = item.subtitle;
+        if ("github".equals(item.id) && connected && GitHub.login != null && !GitHub.login.isEmpty()) {
+            subTxt = "@" + GitHub.login + " • Connected";
+        }
+        info.addView(text(a, subTxt, 12, MUTED));
         card.addView(info, weight1());
 
         LinearLayout pill = row(a);
@@ -263,7 +273,18 @@ final class ZeroMcpPicker {
             pBg.setStroke(Math.max(1, dp(a, 1)), DARK ? 0x4460A5FA : 0xFFDCEAFE);
         }
         pill.setBackground(pBg);
-        TextView pillTxt = text(a, connected ? "✓ Added" : "+ Add", 13,
+        String pillLabel = connected ? "✓ Added" : "+ Add";
+        if ("github".equals(item.id) && connected) {
+            int pub = GitHub.publicRepos >= 0 ? GitHub.publicRepos : 0;
+            int priv = GitHub.privateRepos >= 0 ? GitHub.privateRepos : 0;
+            if (GitHub.publicRepos >= 0 || GitHub.privateRepos >= 0) {
+                int total = pub + priv;
+                pillLabel = total + (total == 1 ? " repo" : " repos");
+            } else {
+                pillLabel = "✓ Connected";
+            }
+        }
+        TextView pillTxt = text(a, pillLabel, 13,
                 connected ? OK : (DARK ? 0xFF93C5FD : 0xFF1D4ED8));
         pillTxt.setTypeface(sans(a, 700));
         pill.addView(pillTxt);
