@@ -344,6 +344,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
      */
     @Override
     public boolean onUnbind(Intent intent) {
+        ZeroCursor.detach();
         Prefs.setAccessWanted(this, false);
         return super.onUnbind(intent);
     }
@@ -837,6 +838,10 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
                     && !Tools.SCHEDULING.contains(tool)
                     // installing: Android's installer asks the user, the agent doesn't touch the screen
                     && !"update_buddy".equals(tool) && !"install_apk".equals(tool) && !"wait_for_install".equals(tool)
+                    && !"save_to_downloads".equals(tool) && !"share".equals(tool) && !"device_status".equals(tool)
+                    && !"clipboard_read".equals(tool) && !"clipboard_write".equals(tool) && !"location".equals(tool)
+                    && !"notifications".equals(tool) && !"calendar_events".equals(tool)
+                    && !"call_log".equals(tool) && !"sms_list".equals(tool)
                     && !tool.startsWith("browser_") && !background) { // neither of those is the phone's screen
                 control.onActivity();
             }
@@ -1131,10 +1136,18 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
         final CountDownLatch done = new CountDownLatch(1);
         final boolean[] dimmed = {false};
         main.post(() -> {
-            dimmed[0] = bubble.dimming();
-            bubble.setPassThrough(on);
-            marks.setPassThrough(on);
-            done.countDown();
+            try {
+                if (bubble != null) {
+                    dimmed[0] = bubble.dimming();
+                    bubble.setPassThrough(on);
+                }
+                if (marks != null) {
+                    marks.setPassThrough(on);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                done.countDown();
+            }
         });
         try {
             done.await(1, TimeUnit.SECONDS);

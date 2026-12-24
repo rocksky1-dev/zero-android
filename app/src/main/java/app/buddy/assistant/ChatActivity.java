@@ -173,7 +173,17 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     /** Looping transparent mascot animation bar shown above composer while Zero is active. */
     private ZeroAnim.ActivityBar zeroActivity;
     private LinearLayout zeroModeStrip;
-    private TextView zeroModeChip, zeroAskChip, zeroEffortChip, zeroAutoChip;
+    private LinearLayout zeroModeChip, zeroAskChip, zeroEffortChip;
+    private ImageView zeroModeIcon, zeroAskIcon;
+    private TextView zeroModeLabel, zeroAskLabel, zeroEffortLabel;
+    private android.widget.PopupWindow zeroPillPopup;
+    private final Runnable zeroPillSyncTick = new Runnable() {
+        @Override public void run() {
+            if (!shown || isFinishing() || ses == null) return;
+            updateZeroModeStrip();
+            if (zeroModeStrip != null) zeroModeStrip.postDelayed(this, 1000L);
+        }
+    };
     private ImageView heroBot;
     private Button mic;
     private LinearLayout pill;
@@ -1055,6 +1065,10 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         AgentUpdates.check(this);
         paintUpdateLine();
         resumed = true;
+        if (zeroModeStrip != null) {
+            zeroModeStrip.removeCallbacks(zeroPillSyncTick);
+            zeroModeStrip.post(zeroPillSyncTick);
+        }
         usageAsked = null; // (the usage numbers are read again when a chat opens)
         Providers.refresh(this); // fresh model lists before the picker opens (a local server's every time)
         Browser.addListener(this);
@@ -1203,6 +1217,8 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         if (helpersBox != null) helpersBox.removeCallbacks(helperTick);
         if (strip != null) strip.removeCallbacks(stripTick);
         if (sending != null) sending.removeCallbacks(sendingTick);
+        if (zeroModeStrip != null) zeroModeStrip.removeCallbacks(zeroPillSyncTick);
+        dismissZeroPillPopup();
         for (HelperCard c : helperCards.values()) if (c.watching != null) {
             Browser.unwatch(c.watching, c);
             c.watching = null;
@@ -1637,127 +1653,245 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         d[0].show();
     }
 
-    /** Compact pill strip above chat input: Build/Plan + Ask first + Effort (OpenCode) OR Direct • Auto (Own API). */
+    /** Clean 3-pill strip above chat input with real icons, floating mini-selectors & 1s live sync. */
     private LinearLayout buildZeroModeStrip() {
         LinearLayout strip = row(this);
         strip.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        strip.setPaddingRelative(dp(this, 2), dp(this, 2), dp(this, 2), dp(this, 2));
+        strip.setPaddingRelative(dp(this, 2), dp(this, 2), dp(this, 2), dp(this, 4));
 
-        zeroModeChip = makeModePill("Build", 0xFF10B981);
-        zeroModeChip.setOnClickListener(v -> {
-            String next = "build".equals(Prefs.opencodeMode(this)) ? "plan" : "build";
-            Prefs.setOpencodeMode(this, next);
-            updateZeroModeStrip();
-            Toast.makeText(this, "plan".equals(next) ? "OpenCode: Plan mode" : "OpenCode: Build mode", Toast.LENGTH_SHORT).show();
-        });
+        // Pill 1: Build / Plan (Thor hammer / Lightbulb)
+        zeroModeIcon = new ImageView(this);
+        zeroModeLabel = text(this, "Build", 12, DARK ? 0xFFF1F5F9 : 0xFF0B1636);
+        zeroModeChip = makeIconPill(zeroModeIcon, zeroModeLabel, 0xFF10B981);
+        zeroModeChip.setOnClickListener(v -> showBuildPlanPopup(v));
         LinearLayout.LayoutParams mp = wrap();
         mp.setMarginEnd(dp(this, 6));
         strip.addView(zeroModeChip, mp);
 
-        zeroAskChip = makeModePill("Ask first", 0xFF38BDF8);
-        zeroAskChip.setOnClickListener(v -> quickApprovalsSheet());
+        // Pill 2: Ask first / Allow all (Raised hand / Red warning triangle)
+        zeroAskIcon = new ImageView(this);
+        zeroAskLabel = text(this, "Ask first", 12, DARK ? 0xFFF1F5F9 : 0xFF0B1636);
+        zeroAskChip = makeIconPill(zeroAskIcon, zeroAskLabel, 0xFF38BDF8);
+        zeroAskChip.setOnClickListener(v -> showApprovalsPopup(v));
         LinearLayout.LayoutParams ap = wrap();
         ap.setMarginEnd(dp(this, 6));
         strip.addView(zeroAskChip, ap);
 
-        zeroEffortChip = makeModePill("Effort · Default", 0xFF8B5CF6);
-        zeroEffortChip.setOnClickListener(v -> cycleZeroEffort());
-        LinearLayout.LayoutParams ep = wrap();
-        ep.setMarginEnd(dp(this, 6));
-        strip.addView(zeroEffortChip, ep);
-
-        zeroAutoChip = makeModePill("⚡ Direct · Auto", 0xFF1A7CFF);
-        zeroAutoChip.setOnClickListener(v -> chooseModelSource());
-        strip.addView(zeroAutoChip, wrap());
+        // Pill 3: Effort · <live thinking level>
+        zeroEffortLabel = text(this, "Effort · Default", 12, DARK ? 0xFFF1F5F9 : 0xFF0B1636);
+        zeroEffortChip = makeIconPill(null, zeroEffortLabel, 0xFF8B5CF6);
+        zeroEffortChip.setOnClickListener(v -> showEffortPopup(v));
+        strip.addView(zeroEffortChip, wrap());
 
         updateZeroModeStrip();
         return strip;
     }
 
-    private TextView makeModePill(String label, int dotColor) {
-        TextView tv = text(this, label, 12, DARK ? 0xFFF1F5F9 : 0xFF0B1636);
-        tv.setTypeface(sans(this, 600));
-        tv.setPaddingRelative(dp(this, 12), dp(this, 6), dp(this, 12), dp(this, 6));
+    private LinearLayout makeIconPill(ImageView iconView, TextView labelView, int accentColor) {
+        LinearLayout pill = row(this);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPaddingRelative(dp(this, iconView != null ? 8 : 11), dp(this, 5), dp(this, 9), dp(this, 5));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(DARK ? 0xFF0C1A2B : 0xEEF4F8FF);
+        bg.setColor(DARK ? 0xE60E1B2E : 0xF5FFFFFF);
         bg.setCornerRadius(dp(this, 99));
-        bg.setStroke(dp(this, 1), DARK ? 0xFF1E3A5F : dotColor & 0x66FFFFFF | (dotColor & 0x00FFFFFF));
-        tv.setBackground(bg);
-        tv.setSingleLine(true);
-        return tv;
+        int strokeCol = DARK ? 0x44FFFFFF : ((accentColor & 0x00FFFFFF) | 0x44000000);
+        bg.setStroke(Math.max(1, dp(this, 1)), strokeCol);
+        pill.setBackground(bg);
+        pill.setElevation(dp(this, 1));
+
+        if (iconView != null) {
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(this, 17), dp(this, 17));
+            ip.setMarginEnd(dp(this, 5));
+            pill.addView(iconView, ip);
+        }
+
+        labelView.setTypeface(sans(this, 600));
+        labelView.setSingleLine(true);
+        pill.addView(labelView, wrap());
+
+        TextView caret = text(this, " ▾", 10, MUTED);
+        pill.addView(caret, wrap());
+        return pill;
     }
 
+    private void showBuildPlanPopup(View anchor) {
+        boolean isPlan = "plan".equals(Prefs.opencodeMode(this));
+        LinearLayout card = makeMiniPopupCard();
+        card.addView(miniPopupRow(R.drawable.ic_pill_build, "Build", !isPlan, 0xFF059669, () -> {
+            dismissZeroPillPopup();
+            Prefs.setOpencodeMode(this, "build");
+            updateZeroModeStrip();
+        }), full());
+        card.addView(miniPopupRow(R.drawable.ic_pill_plan, "Plan", isPlan, 0xFF2563EB, () -> {
+            dismissZeroPillPopup();
+            Prefs.setOpencodeMode(this, "plan");
+            updateZeroModeStrip();
+        }), full());
+        showMiniPopupAbove(anchor, card, dp(this, 168));
+    }
 
-    /** Clean 2-option selector when tapping "Ask first" pill: Ask first vs Allow all. */
-    private void quickApprovalsSheet() {
-        final Dialog[] d = new Dialog[1];
-        LinearLayout c = column(this);
-        c.addView(title(this, "Execution Mode", 18));
-        TextView sub = text(this, "Choose whether Zero asks before actions or runs autonomously", 13, MUTED);
-        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 12));
-        c.addView(sub);
-
+    private void showApprovalsPopup(View anchor) {
         boolean allowAll = "routine".equals(ses.approvals);
-        c.addView(sourceCard("Ask first", "Asks you before risky actions, sending, deleting & payments", !allowAll, () -> {
-            d[0].dismiss();
+        LinearLayout card = makeMiniPopupCard();
+        card.addView(miniPopupRow(R.drawable.ic_pill_hand, "Ask first", !allowAll, 0xFF2563EB, () -> {
+            dismissZeroPillPopup();
             hub.setApprovals(ses, "");
             updateZeroModeStrip();
             refresh();
         }), full());
-
-        c.addView(sourceCard("Allow all", "Executes actions & commands automatically without asking", allowAll, () -> {
-            d[0].dismiss();
+        card.addView(miniPopupRow(R.drawable.ic_pill_warning, "Allow all", allowAll, 0xFFDC2626, () -> {
+            dismissZeroPillPopup();
             hub.setApprovals(ses, "routine");
             updateZeroModeStrip();
             refresh();
         }), full());
-
-        d[0] = bottomSheet(this, c);
-        d[0].show();
+        showMiniPopupAbove(anchor, card, dp(this, 180));
     }
 
-    private void cycleZeroEffort() {
+    private void showEffortPopup(View anchor) {
+        String[][] levels = liveEffortChoices();
         String cur = ses.effort == null ? "" : ses.effort;
-        String next;
-        if (cur.isEmpty()) next = "low";
-        else if ("low".equals(cur)) next = "medium";
-        else if ("medium".equals(cur)) next = "high";
-        else next = "";
-        hub.setEffort(ses, next);
-        updateZeroModeStrip();
+        LinearLayout card = makeMiniPopupCard();
+        for (String[] row : levels) {
+            final String val = row[0];
+            final String lbl = row[1];
+            boolean sel = cur.equalsIgnoreCase(val);
+            card.addView(miniPopupRow(0, lbl, sel, 0xFF7C3AED, () -> {
+                dismissZeroPillPopup();
+                hub.setEffort(ses, val);
+                updateZeroModeStrip();
+                refresh();
+            }), full());
+        }
+        showMiniPopupAbove(anchor, card, dp(this, 186));
+    }
+
+    /** Real backend-synced effort / thinking levels (falls back cleanly when agent hasn't reported yet). */
+    private String[][] liveEffortChoices() {
+        String[][] eff = Models.efforts(ses);
+        if (eff != null && eff.length > 1) return eff;
+        return new String[][]{
+                {"", "Default"},
+                {"low", "Low"},
+                {"medium", "Medium"},
+                {"high", "High"},
+                {"xhigh", "XHigh"}
+        };
+    }
+
+    private String effortDisplayLabel(String cur) {
+        if (cur == null || cur.isEmpty()) return "Default";
+        for (String[] row : liveEffortChoices()) {
+            if (cur.equalsIgnoreCase(row[0])) return row[1];
+        }
+        if ("xhigh".equalsIgnoreCase(cur)) return "XHigh";
+        return cur.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + cur.substring(1);
+    }
+
+    private LinearLayout makeMiniPopupCard() {
+        LinearLayout card = column(this);
+        card.setPadding(dp(this, 6), dp(this, 6), dp(this, 6), dp(this, 6));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(DARK ? 0xFF0F1B2E : 0xFFFFFFFF);
+        bg.setCornerRadius(dp(this, 16));
+        bg.setStroke(Math.max(1, dp(this, 1)), DARK ? 0x33FFFFFF : 0xFFE2E8F0);
+        card.setBackground(bg);
+        card.setElevation(dp(this, 10));
+        return card;
+    }
+
+    private LinearLayout miniPopupRow(int iconRes, String label, boolean selected, int accentColor, Runnable onClick) {
+        LinearLayout r = row(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPaddingRelative(dp(this, 10), dp(this, 9), dp(this, 10), dp(this, 9));
+        if (selected) {
+            r.setBackground(rounded(this, (accentColor & 0x00FFFFFF) | (DARK ? 0x33000000 : 0x18000000), 11));
+        }
+        if (iconRes != 0) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(iconRes);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(this, 19), dp(this, 19));
+            ip.setMarginEnd(dp(this, 8));
+            r.addView(iv, ip);
+        }
+        TextView tv = text(this, label, 13, selected ? accentColor : TEXT);
+        tv.setTypeface(sans(this, selected ? 700 : 500));
+        r.addView(tv, weight1());
+        if (selected) {
+            TextView ck = text(this, "✓", 13, accentColor);
+            ck.setTypeface(sans(this, 700));
+            r.addView(ck, wrap());
+        }
+        r.setOnClickListener(v -> onClick.run());
+        return r;
+    }
+
+    private void showMiniPopupAbove(View anchor, View content, int widthPx) {
+        dismissZeroPillPopup();
+        content.measure(
+                View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = content.getMeasuredHeight();
+        android.widget.PopupWindow pw = new android.widget.PopupWindow(content, widthPx, h, true);
+        pw.setOutsideTouchable(true);
+        pw.setFocusable(true);
+        pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        pw.setElevation(dp(this, 12));
+        int yOff = -(h + anchor.getHeight() + dp(this, 8));
+        pw.showAsDropDown(anchor, 0, yOff);
+        zeroPillPopup = pw;
+    }
+
+    private void dismissZeroPillPopup() {
+        if (zeroPillPopup != null) {
+            try { zeroPillPopup.dismiss(); } catch (Throwable ignored) {}
+            zeroPillPopup = null;
+        }
+    }
+
+    private void stylePillStroke(LinearLayout pill, int accentColor) {
+        if (pill == null) return;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(DARK ? 0xE60E1B2E : 0xF5FFFFFF);
+        bg.setCornerRadius(dp(this, 99));
+        bg.setStroke(Math.max(1, dp(this, 1)), DARK ? ((accentColor & 0x00FFFFFF) | 0x66000000) : ((accentColor & 0x00FFFFFF) | 0x55000000));
+        pill.setBackground(bg);
     }
 
     private void updateZeroModeStrip() {
         if (zeroModeStrip == null || ses == null) return;
-        if (zeroAskChip != null) {
-            boolean allowAll = "routine".equals(ses.approvals);
-            zeroAskChip.setText(allowAll ? "● Allow all" : "Ask first");
-            zeroAskChip.setTextColor(allowAll ? 0xFFD97706 : (DARK ? 0xFFF1F5F9 : 0xFF0B1636));
-        }
-        String effM = Models.effective(ses);
-        boolean isOwnApi = Providers.of(effM) != null
-                || (ses.model != null && ses.model.contains("/") && !ses.model.startsWith("opencode/"));
-        if (isOwnApi) {
-            zeroModeChip.setVisibility(View.GONE);
-            zeroEffortChip.setVisibility(View.GONE);
-            String via = Models.via(ses);
-            zeroAutoChip.setText("⚡ " + (via == null ? "Direct" : via) + " · Auto");
-            zeroAutoChip.setVisibility(View.VISIBLE);
-        } else {
-            boolean plan = "plan".equals(Prefs.opencodeMode(this));
-            zeroModeChip.setText(plan ? "● Plan" : "● Build");
-            zeroModeChip.setTextColor(plan ? 0xFF2563EB : 0xFF059669);
-            zeroModeChip.setVisibility(View.VISIBLE);
 
-            String eff = ses.effort == null || ses.effort.isEmpty() ? "Default"
-                    : ses.effort.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + ses.effort.substring(1);
-            zeroEffortChip.setText("Effort · " + eff);
-            zeroEffortChip.setVisibility(View.VISIBLE);
-            zeroAutoChip.setVisibility(View.GONE);
+        // Pill 1: Build / Plan synced live
+        boolean plan = "plan".equals(Prefs.opencodeMode(this));
+        if (zeroModeIcon != null) zeroModeIcon.setImageResource(plan ? R.drawable.ic_pill_plan : R.drawable.ic_pill_build);
+        if (zeroModeLabel != null) {
+            zeroModeLabel.setText(plan ? "Plan" : "Build");
+            zeroModeLabel.setTextColor(plan ? (DARK ? 0xFF93C5FD : 0xFF1D4ED8) : (DARK ? 0xFF6EE7B7 : 0xFF047857));
         }
+        stylePillStroke(zeroModeChip, plan ? 0xFF2563EB : 0xFF10B981);
+
+        // Pill 2: Ask first / Allow all synced live
+        boolean allowAll = "routine".equals(ses.approvals);
+        if (zeroAskIcon != null) zeroAskIcon.setImageResource(allowAll ? R.drawable.ic_pill_warning : R.drawable.ic_pill_hand);
+        if (zeroAskLabel != null) {
+            zeroAskLabel.setText(allowAll ? "Allow all" : "Ask first");
+            zeroAskLabel.setTextColor(allowAll ? (DARK ? 0xFFFCA5A5 : 0xFFDC2626) : (DARK ? 0xFFE2E8F0 : 0xFF0B1636));
+        }
+        stylePillStroke(zeroAskChip, allowAll ? 0xFFEF4444 : 0xFF38BDF8);
+
+        // Pill 3: Effort synced live with real backend thinking levels
+        String effLabel = effortDisplayLabel(ses.effort);
+        if (zeroEffortLabel != null) {
+            zeroEffortLabel.setText("Effort · " + effLabel);
+            boolean custom = ses.effort != null && !ses.effort.isEmpty();
+            zeroEffortLabel.setTextColor(custom ? (DARK ? 0xFFC4B5FD : 0xFF6D28D9) : (DARK ? 0xFFE2E8F0 : 0xFF0B1636));
+        }
+        stylePillStroke(zeroEffortChip, 0xFF8B5CF6);
     }
 
-    /** Clean 3-option model source selector: OpenCode, Own API Model, LM Studio (with • Selected badge). */
+    /** Clean 3-option model source selector: active Agent (Codex/OpenCode/Claude…), Own API Model, LM Studio. */
     private void chooseModelSource() {
         Providers.refresh(this);
         final Dialog[] d = new Dialog[1];
@@ -1769,21 +1903,37 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
 
         String eff = Models.effective(ses);
         Providers.P curP = Providers.of(eff);
-        boolean isLm = curP != null && curP.name != null && curP.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio");
+        boolean isLm = curP != null && (OnPhone.ID.equals(curP.id)
+                || curP.local()
+                || (curP.name != null && curP.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio")));
         boolean isApi = curP != null && !isLm;
-        boolean isOpen = !isLm && !isApi;
+        boolean isAgent = !isLm && !isApi;
 
-        c.addView(sourceCard("OpenCode", "Free & built-in agent models", isOpen, () -> {
+        String agentName = Account.nameOf(ses.backend);
+        if (agentName == null || agentName.trim().isEmpty()) agentName = "OpenCode";
+
+        // Count saved Own API models so user sees them right away
+        int apiModels = 0;
+        for (Providers.P p : Providers.all()) {
+            if (p == null || p.off || OnPhone.ID.equals(p.id) || p.local()) continue;
+            if (p.name != null && p.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio")) continue;
+            apiModels += p.offered().length();
+        }
+        String apiSub = apiModels > 0
+                ? (apiModels + " saved API model" + (apiModels == 1 ? "" : "s") + " ready")
+                : "Gemini, OpenRouter, NVIDIA NIM, OpenAI, Anthropic";
+
+        c.addView(sourceCard(agentName, "Built-in " + agentName + " models", isAgent, () -> {
             d[0].dismiss();
             chooseModel();
         }), full());
 
-        c.addView(sourceCard("Own API Model", "Gemini, OpenRouter, NVIDIA NIM, OpenAI, Anthropic", isApi, () -> {
+        c.addView(sourceCard("Own API Model", apiSub, isApi, () -> {
             d[0].dismiss();
             chooseApiModel();
         }), full());
 
-        c.addView(sourceCard("LM Studio", "Offline local models via PC/Mac server", isLm, () -> {
+        c.addView(sourceCard("LM Studio", "Offline local models & .gguf on phone", isLm, () -> {
             d[0].dismiss();
             chooseLmStudioModel();
         }), full());
@@ -1797,7 +1947,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(this, 14), dp(this, 14), dp(this, 14), dp(this, 14));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(selected ? 0xFFEAF3FF : (DARK ? 0xFF1A2233 : 0xFFF7FAFF));
+        bg.setColor(selected ? (DARK ? 0x261A7CFF : 0xFFEAF3FF) : (DARK ? 0xFF1A2233 : 0xFFF7FAFF));
         bg.setCornerRadius(dp(this, 16));
         bg.setStroke(dp(this, selected ? 2 : 1), selected ? 0xFF1A7CFF : (DARK ? 0xFF2B3548 : 0xFFDCE6FF));
         card.setBackground(bg);
@@ -1810,11 +1960,11 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         card.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         if (selected) {
-            TextView badge = text(this, "• Selected", 12, 0xFF1565F5);
+            TextView badge = text(this, "• Selected", 12, DARK ? 0xFF93C5FD : 0xFF1565F5);
             badge.setTypeface(sans(this, 700));
             badge.setPadding(dp(this, 10), dp(this, 4), dp(this, 10), dp(this, 4));
             android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable();
-            bb.setColor(0xFFDCEAFF);
+            bb.setColor(DARK ? 0x331D4ED8 : 0xFFDCEAFF);
             bb.setCornerRadius(dp(this, 99));
             badge.setBackground(bb);
             card.addView(badge);
@@ -1832,45 +1982,98 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         Providers.refresh(this);
         final Dialog[] d = new Dialog[1];
         LinearLayout c = column(this);
-        c.addView(title(this, "Own API Models", 18));
-        TextView sub = text(this, "Models fetched from your saved API keys", 13, MUTED);
-        sub.setPaddingRelative(0, dp(this, 2), 0, dp(this, 10));
-        c.addView(sub);
 
+        LinearLayout hdr = row(this);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout htx = column(this);
+        htx.addView(title(this, "Own API Models", 18));
+        htx.addView(text(this, "Live list from your saved API keys", 12, MUTED));
+        hdr.addView(htx, weight1());
+
+        TextView refBtn = text(this, "↻ Refresh", 12, ACCENT_TEXT);
+        refBtn.setTypeface(sans(this, 700));
+        refBtn.setPaddingRelative(dp(this, 10), dp(this, 6), dp(this, 10), dp(this, 6));
+        refBtn.setBackground(rounded(this, DARK ? 0x2260A5FA : 0xFFEBF3FF, 12));
+        refBtn.setOnClickListener(v -> {
+            refBtn.setText("Fetching…");
+            Providers.refresh(this);
+            new Thread(() -> {
+                try {
+                    for (Providers.P px : Providers.all()) { if (px != null && !px.off && !OnPhone.ID.equals(px.id)) Connections.check(getApplicationContext(), px); }
+                } catch (Throwable ignored) {}
+                runOnUiThread(() -> {
+                    if (d[0] != null) d[0].dismiss();
+                    chooseApiModel();
+                });
+            }, "zero-api-refresh").start();
+        });
+        hdr.addView(refBtn, wrap());
+        LinearLayout.LayoutParams hp = full();
+        hp.bottomMargin = dp(this, 10);
+        c.addView(hdr, hp);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout list = column(this);
+        sv.addView(list);
+
+        String eff = Models.effective(ses);
         int count = 0;
         for (final Providers.P p : Providers.all()) {
+            if (p == null || p.off || OnPhone.ID.equals(p.id) || p.local()) continue;
             if (p.name != null && p.name.toLowerCase(java.util.Locale.ROOT).contains("lm studio")) continue;
-            java.util.List<String[]> opts = Models.options(ses.backend, true);
-            boolean hasAny = false;
-            for (String[] o : opts) {
-                if (o[0] != null && o[0].startsWith(p.id + "/")) {
-                    if (!hasAny) {
-                        c.addView(sectionLabel(this, p.name));
-                        hasAny = true;
-                    }
-                    count++;
-                    final String val = o[0];
-                    TextView row = text(this, o[1], 14, TEXT);
-                    row.setPadding(dp(this, 12), dp(this, 11), dp(this, 12), dp(this, 11));
-                    row.setOnClickListener(v -> {
-                        d[0].dismiss();
-                        hub.setModel(ses, val);
-                        refresh();
-                    });
-                    c.addView(row, full());
+            org.json.JSONArray offered = p.offered();
+            if (offered.length() == 0) continue;
+
+            list.addView(sectionLabel(this, p.name + (p.fits(ses.backend) ? "" : " · OpenCode/Pi")));
+            for (int i = 0; i < offered.length(); i++) {
+                org.json.JSONObject m = offered.optJSONObject(i);
+                if (m == null) continue;
+                String mid = m.optString("id", "").trim();
+                if (mid.isEmpty()) continue;
+                String mname = m.optString("name", mid);
+                if (mname.isEmpty()) mname = mid;
+                final String val = "@" + p.id + "/" + mid;
+                boolean isSel = val.equals(eff);
+                count++;
+
+                LinearLayout row = row(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+                row.setBackground(rounded(this,
+                        isSel ? (DARK ? 0x281A7CFF : 0xFFEAF3FF) : (DARK ? 0x16FFFFFF : 0xFFF7FAFF), 12));
+                TextView tv = text(this, mname, 14, TEXT);
+                if (isSel) tv.setTypeface(sans(this, 700));
+                row.addView(tv, weight1());
+                if (isSel) {
+                    TextView sb = text(this, "• Selected", 11, DARK ? 0xFF93C5FD : 0xFF1565F5);
+                    sb.setTypeface(sans(this, 700));
+                    row.addView(sb, wrap());
                 }
+                row.setOnClickListener(v -> {
+                    if (d[0] != null) d[0].dismiss();
+                    hub.setModel(ses, val);
+                    refresh();
+                });
+                LinearLayout.LayoutParams rp = full();
+                rp.bottomMargin = dp(this, 6);
+                list.addView(row, rp);
             }
         }
         if (count == 0) {
-            c.addView(text(this, "No API key models configured yet. Add Gemini, OpenRouter, NVIDIA NIM, OpenAI, or Anthropic in Settings.", 13, MUTED));
+            list.addView(text(this, "No API key models configured yet. Tap below to add Gemini, OpenRouter, NVIDIA NIM, OpenAI, or Anthropic.", 13, MUTED));
         }
+
+        int maxH = Math.min(dp(this, 380), (int) (getResources().getDisplayMetrics().heightPixels * 0.50f));
+        c.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxH));
+
         Button manage = button(this, "Add / Manage API Keys", true);
         manage.setOnClickListener(v -> {
-            d[0].dismiss();
+            if (d[0] != null) d[0].dismiss();
             startActivity(new Intent(this, SetupActivity.class).putExtra("page", "agents"));
         });
         LinearLayout.LayoutParams mp = full();
-        mp.topMargin = dp(this, 12);
+        mp.topMargin = dp(this, 10);
         c.addView(manage, mp);
 
         d[0] = bottomSheet(this, c);

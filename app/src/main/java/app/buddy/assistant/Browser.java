@@ -52,7 +52,7 @@ final class Browser {
     }
 
     /** The page's size in CSS pixels; frames are scaled from it. */
-    static final int WIDTH = 400, HEIGHT = 820;
+    static final int WIDTH = 1280, HEIGHT = 720;
     /** The chat key of the tab the user opens from Settings (signing in to sites), and of agents outside Buddy's chats. */
     static final String USER = "user";
     private static final long IDLE_STOP_MS = 3 * 60_000L, FRAME_GAP_MS = 280;
@@ -633,7 +633,12 @@ final class Browser {
         sessions.put(target, s);
         call("Page.enable", null, s, 10_000);
         call("Emulation.setDeviceMetricsOverride", new JSONObject().put("width", WIDTH).put("height", HEIGHT)
-                .put("deviceScaleFactor", 2).put("mobile", true), s, 10_000);
+                .put("deviceScaleFactor", 1).put("mobile", false), s, 10_000);
+        try {
+            call("Emulation.setUserAgentOverride", new JSONObject()
+                    .put("userAgent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                    .put("platform", "Win32"), s, 5_000);
+        } catch (Throwable ignored) {}
         return s;
     }
 
@@ -892,8 +897,8 @@ final class Browser {
             String s = session(t);
             String old = casting.put(key, s);
             if (old != null && !old.equals(s) && !casting.containsValue(old)) send("Page.stopScreencast", null, old);
-            call("Page.startScreencast", new JSONObject().put("format", "jpeg").put("quality", 55)
-                    .put("maxWidth", WIDTH * 2).put("maxHeight", HEIGHT * 2).put("everyNthFrame", 1), s, 10_000);
+            call("Page.startScreencast", new JSONObject().put("format", "jpeg").put("quality", 85)
+                    .put("maxWidth", WIDTH).put("maxHeight", HEIGHT).put("everyNthFrame", 1), s, 10_000);
             // the screencast only sends a frame when the page changes: show what's there now
             List<Frames> now = viewers.get(key);
             List<Frames> to = now == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(now);

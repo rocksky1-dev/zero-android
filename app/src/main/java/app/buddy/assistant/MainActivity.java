@@ -72,6 +72,7 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         if (state == null && getIntent().getBooleanExtra("update", false)) Updates.showSheet(this);
         else if (state == null) Updates.maybePrompt(this);
         if (state == null) ZeroOpenCodeDaemon.warmUp(this);
+        if (state == null) ZeroStorage.maybePrompt(this);
         if (state == null && Prefs.onboarded(this)) reopenLeftChat(getIntent()); // (also when Android had closed the app)
         if (getIntent().getBooleanExtra("askMic", false) && !Voice.micAllowed(this)) {
             Voice.askMic(this, 3);

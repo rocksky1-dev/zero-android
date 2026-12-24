@@ -443,12 +443,6 @@ final class ZeroLive {
                             if (el == null) {
                                 rawRes = new JSONObject().put("error", "Element #" + elId + " not found. Call read_screen to get fresh numbered buttons.");
                             } else {
-                                try {
-                                    java.util.List<float[]> pts = new java.util.ArrayList<>();
-                                    pts.add(new float[]{el.cx, el.cy});
-                                    pts.add(new float[]{el.cx, el.cy});
-                                    ZeroCursor.animate(svc, pts, 280L);
-                                } catch (Throwable ignored) {}
                                 rawRes = svc.callTool("tap", new JSONObject().put("x", el.cx).put("y", el.cy));
                             }
                         } else if ("read_screen".equals(name)) {

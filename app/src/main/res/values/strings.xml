@@ -2083,7 +2083,7 @@
 
     <!-- The live view: the browser's page in the chat (or full screen), which the user can tap, scroll and type into. -->
     <!-- Small label in capitals at the top of the view. -->
-    <string name="browser_live_title">BACKGROUND BROWSER</string>
+    <string name="browser_live_title">● Zero is using Browser</string>
     <!-- In place of the page's address when no page is open. -->
     <string name="browser_no_page">no page open</string>
     <!-- Button shown while the agent is paused because the user uses the browser: the agent goes on. -->

@@ -501,7 +501,9 @@ final class Tools {
             "run_on_computer"));
     /** Of those, the ones that don't change the screen: listed without a picture. */
     private static final java.util.Set<String> UNSEEN = new java.util.HashSet<>(java.util.Arrays.asList(
-            "reply_notification", "schedule_message", "clipboard_write", "phone_shell", "add_notification_rule", "run_on_computer"));
+            "reply_notification", "schedule_message", "clipboard_write", "phone_shell", "add_notification_rule",
+            "run_on_computer", "save_to_downloads", "share", "clipboard_read", "device_status", "location",
+            "notifications", "calendar_events", "call_log", "sms_list"));
 
     JSONObject call(String name, JSONObject a) throws Exception {
         // a team call's step shows as it comes in, whatever becomes of the call (also one that is refused): each
@@ -767,7 +769,8 @@ final class Tools {
             return text("phone_shell".equals(name) ? phoneShell(a) : runOnComputer(a));
         }
         if (!"confirm".equals(name) && !"ask".equals(name) && !"notify".equals(name) && !"reply_notification".equals(name)
-                && !"point_out".equals(name) && !SCHEDULING.contains(name) && !background()) {
+                && !"point_out".equals(name) && !"save_to_downloads".equals(name) && !"device_status".equals(name)
+                && !SCHEDULING.contains(name) && !background()) {
             String held = svc.awaitResume(name);
             if (held != null) return text(held);
         }
@@ -2646,6 +2649,9 @@ final class Tools {
         svc.showActivity(label == null ? svc.getString(R.string.activity_tapping_plain)
                 : svc.getString(R.string.activity_tapping, label), pictureKey());
         REC_NODE.set(n != null ? n : hit);
+        DisplayMetrics dm = svc.getResources().getDisplayMetrics();
+        x = Math.max(0, Math.min(Math.max(0, dm.widthPixels - 1), x));
+        y = Math.max(0, Math.min(Math.max(0, dm.heightPixels - 1), y));
         Stroke p = new Stroke();
         p.moveTo(x, y);
         String note = otherButtonNote(n, hit);
@@ -3128,23 +3134,35 @@ final class Tools {
         try {
             final CountDownLatch done = new CountDownLatch(1);
             final boolean[] ok = {false};
-            GestureDescription g = new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs)).build();
+            if (BuddyService.get() != svc || path == null || path.points.isEmpty()) return false;
+            long safeMs = Math.max(16L, Math.min(60000L, durationMs));
+            GestureDescription g;
+            try {
+                g = new GestureDescription.Builder()
+                        .addStroke(new GestureDescription.StrokeDescription(path, 0, safeMs)).build();
+            } catch (Throwable ignored) {
+                return false;
+            }
             if (svc.paused()) return false; // the user took the phone since this call began
-            svc.autoPauser().ownGesture(durationMs); // Buddy's own touch: not the user taking the phone
-            try { ZeroCursor.animate(svc, path.points, durationMs); } catch (Throwable ignored) {}
-            boolean dispatched = svc.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
-                @Override
-                public void onCompleted(GestureDescription d) {
-                    ok[0] = true;
-                    done.countDown();
-                }
+            svc.autoPauser().ownGesture(safeMs); // Buddy's own touch: not the user taking the phone
+            try { ZeroCursor.animate(svc, path.points, safeMs); } catch (Throwable ignored) {}
+            boolean dispatched;
+            try {
+                dispatched = svc.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
+                    @Override
+                    public void onCompleted(GestureDescription d) {
+                        ok[0] = true;
+                        done.countDown();
+                    }
 
-                @Override
-                public void onCancelled(GestureDescription d) {
-                    done.countDown();
-                }
-            }, svc.mainHandler());
+                    @Override
+                    public void onCancelled(GestureDescription d) {
+                        done.countDown();
+                    }
+                }, svc.mainHandler());
+            } catch (Throwable ignored) {
+                return false;
+            }
             if (!dispatched) return false;
             done.await(durationMs + 3000, TimeUnit.MILLISECONDS);
             Thread.sleep(250);

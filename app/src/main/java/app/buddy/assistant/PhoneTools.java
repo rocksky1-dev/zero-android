@@ -78,7 +78,7 @@ final class PhoneTools {
                         .put("path", Tools.strProp("Optional: full path of a file in Zero's Linux"))
                         .put("title", Tools.strProp("Optional: the share sheet's title"))));
         t.put(Tools.tool("save_to_downloads", "Copy a file from Zero's Linux into the phone's Downloads folder "
-                + "(Downloads/Buddy), where the user and their apps can open it. The file must be in your work folder "
+                + "(Downloads/Zero), where the user and their apps can open it. The file must be in your work folder "
                 + "(/root/.buddy/work) or this chat's files.",
                 Tools.props().put("path", Tools.strProp("Full path of the file in Zero's Linux"))
                         .put("name", Tools.strProp("Optional: the file's name in Downloads")),
@@ -306,19 +306,19 @@ final class PhoneTools {
             } catch (java.io.IOException tooBig) { // (over the attachments' 25 MB: it's in Downloads all the same)
             }
         }
-        return "Saved to Downloads/Buddy/" + name + "."
+        return "Saved to Downloads/Zero/" + name + "."
                 + (chip ? " The chat shows it under your reply for the user to open." : "");
     }
 
     /**
-     * Copies a file into the phone's Downloads/Buddy under this name and returns its address there, or null when
+     * Copies a file into the phone's Downloads/Zero under this name and returns its address there, or null when
      * Android refused to make it (save_to_downloads, and Save to Downloads on the Files screen). With t, its bytes go
      * up as they're written and its stop ends the copy (an InterruptedIOException). Nothing half-written stays.
      */
     static Uri toDownloads(Context c, InputStream in, String name, FilePlaces.Tally t) throws Exception {
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Buddy");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Zero");
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri u;
         try {

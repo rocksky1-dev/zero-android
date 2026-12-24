@@ -1395,7 +1395,7 @@ final class Background {
                         + "echo '@edge " + Mirrors.alpine(svc) + "/edge/community' >>/etc/apk/repositories; "
                         + "grep -q '^@edge .*/edge/main' /etc/apk/repositories || "
                         + "echo '@edge " + Mirrors.alpine(svc) + "/edge/main' >>/etc/apk/repositories; "
-                        + Linux.apk(240) + "update -q 2>&1 | tail -2; " + Linux.apk(240) + "add -q android-tools-adb@edge 2>&1 | tail -3; "
+                        + "apk del -q librsvg >/dev/null 2>&1 || true; sed -i '/^librsvg$/d' /etc/apk/world 2>/dev/null || true; " + Linux.apk(240) + "update -q 2>&1 | tail -2; " + Linux.apk(240) + "add -q android-tools-adb@edge 2>&1 | tail -3; "
                         + "command -v adb >/dev/null && echo ADB_OK", 900);
                 if (!out.contains("ADB_OK")) {
                     fail(Linux.lockNote(svc, out.trim()), pairWanted());

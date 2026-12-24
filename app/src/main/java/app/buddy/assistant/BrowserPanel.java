@@ -43,7 +43,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
     private final ImageButton fold;
     private final EditText field;
     private boolean askedAddress;
-    private boolean folded, watching, shown;
+    private boolean folded = true, watching, shown;
 
     BrowserPanel(Activity a, String key, boolean full) {
         super(a);
@@ -62,7 +62,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
             head.addView(close, new LayoutParams(dp(a, 40), dp(a, 40)));
         }
         LinearLayout titles = column(a);
-        TextView label = text(a, a.getString(R.string.browser_live_title), 11, ACCENT_TEXT);
+        TextView label = text(a, a.getString(R.string.browser_live_title), 11.5f, 0xFF059669);
         label.setTypeface(sans(a, 600));
         label.setLetterSpacing(0.06f);
         titles.addView(label);
@@ -99,17 +99,30 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
         ImageButton kb = iconButton(a, R.drawable.ms_keyboard_hide, a.getString(R.string.browser_keyboard), MUTED);
         kb.setRotation(180); // the "hide keyboard" symbol upside down reads as "show"
         kb.setOnClickListener(v -> toggleTyping());
-        head.addView(kb, new LayoutParams(dp(a, 40), dp(a, 40)));
+        if (full) head.addView(kb, new LayoutParams(dp(a, 40), dp(a, 40)));
         if (!full) {
-            ImageButton expand = iconButton(a, R.drawable.ms_open_in_full, a.getString(R.string.browser_full_screen), MUTED);
-            expand.setOnClickListener(v -> a.startActivity(new Intent(a, BrowserActivity.class).putExtra("key", key)));
-            head.addView(expand, new LayoutParams(dp(a, 40), dp(a, 40)));
-            fold = iconButton(a, R.drawable.ms_expand_less, a.getString(R.string.browser_fold), MUTED);
+            TextView takeCtrl = text(a, "Take control", 11, 0xFFFFFFFF);
+            takeCtrl.setTypeface(sans(a, 700));
+            takeCtrl.setPaddingRelative(dp(a, 10), dp(a, 6), dp(a, 10), dp(a, 6));
+            android.graphics.drawable.GradientDrawable tcBg = new android.graphics.drawable.GradientDrawable();
+            tcBg.setCornerRadius(dp(a, 99));
+            tcBg.setColor(0xFF1A7CFF);
+            takeCtrl.setBackground(tcBg);
+            takeCtrl.setOnClickListener(v -> a.startActivity(new Intent(a, BrowserActivity.class).putExtra("key", key)));
+            LayoutParams tcp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            tcp.setMarginEnd(dp(a, 4));
+            head.addView(takeCtrl, tcp);
+
+            fold = iconButton(a, R.drawable.ms_expand_more, a.getString(R.string.browser_fold), MUTED);
             fold.setOnClickListener(v -> {
                 folded = !folded;
                 refresh();
             });
-            head.addView(fold, new LayoutParams(dp(a, 40), dp(a, 40)));
+            head.addView(fold, new LayoutParams(dp(a, 34), dp(a, 34)));
+            head.setOnClickListener(v -> {
+                folded = !folded;
+                refresh();
+            });
         } else {
             fold = null;
         }
@@ -136,7 +149,7 @@ final class BrowserPanel extends LinearLayout implements Browser.Listener {
         frame = new FrameView();
         frame.setContentDescription(a.getString(R.string.browser_live_title));
         addView(frame, full ? new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1)
-                : new LayoutParams(LayoutParams.MATCH_PARENT, (int) (a.getResources().getDisplayMetrics().heightPixels * 0.3f)));
+                : new LayoutParams(LayoutParams.MATCH_PARENT, Math.round(a.getResources().getDisplayMetrics().widthPixels * 0.50f)));
 
         typing = row(a);
         typing.setGravity(Gravity.CENTER_VERTICAL);

@@ -449,6 +449,7 @@ final class ChatHub {
     String send(final Sessions.Session ses, String text, List<String> files) {
         boolean was = userSend;
         userSend = true; // (the user's own message: in a chat set to Auto, Auto picks where it goes)
+        autoNudgeCounts.remove(ses.id);
         try {
             switchNow(ses, false); // (a pick that waited for the work to end: the user's next message is that end at the latest)
             String skill = ses.running ? null : Skills.prompt(app, ses.backend, text); // "/name …": a skill picked with /
@@ -461,6 +462,10 @@ final class ChatHub {
 
     /** While a message of the user's own is sent (main thread): see Auto. */
     private boolean userSend;
+    /** Tracks auto-"Continue your work" nudges per session so stalled OpenCode runs self-recover (max 2). */
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> autoNudgeCounts = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long AUTO_NUDGE_SILENCE_MS = 55_000L;
+    private static final int AUTO_NUDGE_MAX = 2;
 
     /**
      * A message with files in the chat's Linux tools (see LinuxFiles): the chat shows them as chips, the agent gets
@@ -815,9 +820,7 @@ final class ChatHub {
         // ends a few seconds in, which looked like Buddy's Linux had failed. Said as what it is (issue #54).
         // (before Auto picks a route: a message refused here must not move the chat to another agent)
         if (BuddyService.get() == null) {
-            BuddyService.restoreAccess(app); // dropped by Android: back on for the next message, where Buddy may
-            return app.getString(SetupState.accessibilityEnabled(app) ? R.string.hub_accessibility_dead
-                    : R.string.hub_accessibility_off);
+            BuddyService.restoreAccess(app); // try silently if Android dropped it; do NOT block normal chat!
         }
         // a chat set to Auto (issue #32): the user's message goes to the first free route not at its limit
         final boolean auto = userSend && !scheduled && !rule && !sendingOwn && Auto.applies(app, ses);
@@ -915,6 +918,10 @@ final class ChatHub {
         // a new chat gets a folder of its own with its first message, named after it: until now every chat without a
         // project worked in the one shared workspace, where one chat's files got in another's way
         if (!rule) settleOwn(ses, text, files);
+        if (!rule) forAgent = ZeroStorage.aiFolderContext(app, ses) + forAgent;
+        if (!rule && BuddyService.get() == null) {
+            forAgent = "[Note: Android Accessibility Service is currently OFF. Answer all chat, coding, file, web, and media requests normally. Only ask the user to enable Accessibility in Settings if this specific request requires reading or controlling their phone screen.]\n\n" + forAgent;
+        }
         BuddyService svc = BuddyService.get();
         // only the user's own message lifts a Stop: a queued rule run must not undo it
         if (svc != null && prompt == null) svc.allowControl();
@@ -1005,6 +1012,29 @@ final class ChatHub {
                 }
             }
         }, giveUp);
+        if (!onPhone && "opencode".equals(ses.backend)) {
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!ses.running || id != ses.runId) return;
+                    long quiet = SystemClock.elapsedRealtime() - ses.lastEventAt;
+                    if (quiet < AUTO_NUDGE_SILENCE_MS) {
+                        main.postDelayed(this, Math.max(10_000L, AUTO_NUDGE_SILENCE_MS - quiet));
+                        return;
+                    }
+                    int count = autoNudgeCounts.getOrDefault(ses.id, 0);
+                    if (count >= AUTO_NUDGE_MAX) return;
+                    autoNudgeCounts.put(ses.id, count + 1);
+                    ses.status = "Auto-continuing stalled OpenCode run…";
+                    changed();
+                    stop(ses);
+                    main.postDelayed(() -> {
+                        if (ses.running) return;
+                        send(ses, "Continue your work", null, "Continue your work", false, false);
+                    }, 1500L);
+                }
+            }, AUTO_NUDGE_SILENCE_MS);
+        }
     }
 
     /**
@@ -1496,8 +1526,7 @@ final class ChatHub {
         liteBefore(ses);
         boolean fresh = ses.handover != null || ses.reseed;
         String err = null;
-        if (BuddyService.get() == null) err = app.getString(SetupState.accessibilityEnabled(app) ? R.string.hub_accessibility_dead
-                : R.string.hub_accessibility_off);
+        if (BuddyService.get() == null) BuddyService.restoreAccess(app);
         if (err == null) err = autoLaunch(ses, autoText(ses, fromName, fresh, same), fresh, hold);
         if (err == null) return;
         if (hold) { // (Buddy can't run it now: the wait goes on, and tries again soon)

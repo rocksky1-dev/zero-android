@@ -742,32 +742,80 @@ final class WorkUi {
 
     // ------------------------------------------------------------------ the agent's thinking, in the stream
 
-    /** Its thoughts as they come, quiet text without a tap; a long one shows its start, and all of it on a tap. */
+    /** ZeroCode-style collapsible 1-line "Thinking process · <snippet>" row with lightbulb icon. */
     static final class Thought {
-        private static final int LINES = 3, LIVE_TAIL = 170;
         final Sessions.Msg msg;
-        final TextView view;
+        final LinearLayout view;
+        private final TextView chevron, headline, body;
         private String drawn;
         private boolean live, whole;
 
         Thought(Context c, Sessions.Msg msg, Runnable copied) {
             this.msg = msg;
-            view = text(c, "", 15, MUTED);
-            view.setLineSpacing(0, 1.15f);
-            view.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 8));
-            view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            view.setOnClickListener(v -> {
+            view = column(c);
+            view.setPaddingRelative(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
+
+            // Compact 1-line header: › 💡 Thinking process · <snippet>
+            LinearLayout head = row(c);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPaddingRelative(dp(c, 4), dp(c, 5), dp(c, 6), dp(c, 5));
+            head.setBackground(rounded(c, DARK ? 0x16FFFFFF : 0x0C0B1636, 10));
+
+            chevron = text(c, "›", 15, MUTED);
+            chevron.setTypeface(sans(c, 700));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 16), LinearLayout.LayoutParams.WRAP_CONTENT);
+            chevron.setGravity(Gravity.CENTER);
+            head.addView(chevron, cp);
+
+            ImageView bulb = new ImageView(c);
+            bulb.setImageResource(R.drawable.ic_pill_plan);
+            bulb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(c, 15), dp(c, 15));
+            bp.setMarginStart(dp(c, 2));
+            bp.setMarginEnd(dp(c, 6));
+            head.addView(bulb, bp);
+
+            headline = text(c, "Thinking process", 12.5f, MUTED);
+            headline.setSingleLine(true);
+            headline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            head.addView(headline, weight1());
+            view.addView(head, full());
+
+            // Collapsible full thought body (hidden by default so screen never fills up)
+            body = text(c, "", 13, MUTED);
+            body.setLineSpacing(0, 1.18f);
+            body.setPaddingRelative(dp(c, 24), dp(c, 6), dp(c, 8), dp(c, 6));
+            body.setVisibility(View.GONE);
+            view.addView(body, full());
+
+            View.OnClickListener toggle = v -> {
                 whole = !whole;
                 drawn = null;
                 sync();
-            });
-            view.setOnLongClickListener(v -> {
+            };
+            head.setOnClickListener(toggle);
+            body.setOnClickListener(toggle);
+
+            View.OnLongClickListener copy = v -> {
                 c.getSystemService(android.content.ClipboardManager.class)
                         .setPrimaryClip(android.content.ClipData.newPlainText("Zero", msg.thought == null ? "" : msg.thought));
                 if (copied != null) copied.run();
                 return true;
-            });
+            };
+            head.setOnLongClickListener(copy);
+            body.setOnLongClickListener(copy);
             sync();
+        }
+
+        private static String oneLineSummary(String t) {
+            if (t == null || t.isEmpty()) return "Reasoning…";
+            String clean = t.replaceAll("(?m)^\\s*[#*]+\\s*|\\*\\*", "")
+                    .replaceAll("\\s+", " ").trim();
+            if (clean.isEmpty()) return "Reasoning…";
+            int stop = clean.indexOf('.');
+            if (stop > 12 && stop < 72) clean = clean.substring(0, stop);
+            if (clean.length() > 72) clean = clean.substring(0, 71).trim() + "…";
+            return clean;
         }
 
         void sync() {
@@ -775,17 +823,24 @@ final class WorkUi {
             if (t.equals(drawn) && live == msg.thinking) return;
             drawn = t;
             live = msg.thinking;
-            if (live) {
-                view.setMaxLines(Integer.MAX_VALUE);
-                // its latest words, from a whole one; a text without spaces there (Chinese, Japanese, a long address)
-                // is cut where the tail begins, at a whole character
-                int at = t.length() - LIVE_TAIL, word = at <= 0 ? -1 : t.indexOf(' ', at);
-                if (at > 0 && Character.isLowSurrogate(t.charAt(at))) at++;
-                String end = at <= 0 ? t : word >= 0 ? "… " + t.substring(word + 1) : "… " + t.substring(at);
-                view.setText(end.replaceAll("(?m)^\\s*[#*]+\\s*|\\*\\*", "").replaceAll("\n{2,}", "\n"));
+
+            String snippet = oneLineSummary(t);
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+            String prefix = "Thinking process";
+            sb.append(prefix);
+            sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    0, prefix.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(DARK ? 0xFFE2E8F0 : 0xFF334155),
+                    0, prefix.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append("  ·  ").append(snippet);
+            headline.setText(sb);
+
+            chevron.setText(whole ? "⌄" : "›");
+            if (whole) {
+                body.setVisibility(View.VISIBLE);
+                body.setText(t.isEmpty() ? "Reasoning…" : markdown(t, null));
             } else {
-                view.setMaxLines(whole ? Integer.MAX_VALUE : LINES);
-                view.setText(whole ? markdown(t, null) : Ui.copyText(t).replaceAll("(?m)^\\s*[#*]+\\s*|\\*\\*", "").replaceAll("\n{2,}", "\n"));
+                body.setVisibility(View.GONE);
             }
         }
     }
@@ -900,6 +955,86 @@ final class WorkUi {
         card.setForeground(a.getDrawable(ripple(a, false)));
         card.setOnClickListener(v -> all.run());
         card.setContentDescription(summary.head + ", " + a.getString(open ? R.string.work_hide_steps : R.string.work_every_step));
+        return card;
+    }
+
+    /** ZeroCode-style compact collapsible card shown WHILE the agent is still working. */
+    static View working(Context a, List<Sessions.Msg> steps, Sessions.Session ses, boolean open, Runnable toggle) {
+        int tools = 0;
+        int thoughts = 0;
+        int running = 0;
+        long ms = 0;
+        String lastLine = "";
+        for (Sessions.Msg m : steps) {
+            if (m.ranMs > 0) ms += m.ranMs;
+            if (m.thought != null) {
+                thoughts++;
+                if (lastLine.isEmpty()) {
+                    String th = m.thought.replace('\n', ' ').trim();
+                    if (!th.isEmpty()) lastLine = th;
+                }
+            } else {
+                tools++;
+                if (WorkUi.live(ses, m)) running++;
+                if (m.work != null) {
+                    String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
+                    String ttl = m.work.title() == null ? "" : m.work.title().trim();
+                    if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Running: " : "") + cmd;
+                    else if (!ttl.isEmpty()) lastLine = ttl;
+                }
+            }
+        }
+        String took = ms > 0 ? time(a, Math.max(1000, ms)) : "";
+        StringBuilder h = new StringBuilder();
+        h.append(took.isEmpty() ? "Working" : "Working " + took);
+        if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool call" : " tool calls");
+        if (thoughts > 0) h.append(" · ").append(thoughts).append(thoughts == 1 ? " thought" : " thoughts");
+        if (running > 0) h.append(" · ").append(running).append(" running");
+        String head = h.toString();
+        String preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(a, 14));
+        bg.setStroke(dp(a, 1), LINE);
+        card.setBackground(bg);
+        card.setPaddingRelative(dp(a, 12), dp(a, 10), dp(a, 10), dp(a, 10));
+
+        View dot = new View(a);
+        android.graphics.drawable.GradientDrawable dbg = new android.graphics.drawable.GradientDrawable();
+        dbg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dbg.setColor(0xFFF59E0B);
+        dot.setBackground(dbg);
+        card.addView(dot, new LinearLayout.LayoutParams(dp(a, 9), dp(a, 9)));
+
+        LinearLayout mid = column(a);
+        mid.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
+
+        TextView headTv = text(a, head, 14, TEXT);
+        headTv.setTypeface(sans(a, 600));
+        headTv.setSingleLine(true);
+        headTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(headTv);
+
+        if (!preview.isEmpty()) {
+            TextView prevTv = text(a, preview, 12, MUTED);
+            prevTv.setSingleLine(true);
+            prevTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams pp = full();
+            pp.topMargin = dp(a, 1);
+            mid.addView(prevTv, pp);
+        }
+        card.addView(mid, weight1());
+
+        ImageView arrow = icon(a, open ? R.drawable.ms_expand_more : R.drawable.ms_chevron_right, MUTED, 20);
+        card.addView(arrow, new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20)));
+
+        card.setForeground(a.getDrawable(ripple(a, false)));
+        card.setOnClickListener(v -> toggle.run());
+        card.setContentDescription(head + ", " + a.getString(open ? R.string.work_hide_steps : R.string.work_every_step));
         return card;
     }
 

@@ -202,10 +202,11 @@ final class Turns {
                 parts.add(steps);
             }
             steps.steps.add(m);
-            boolean show = streams.contains(this) || open;
+            boolean show = open;
             steps.box.setVisibility(show ? View.VISIBLE : View.GONE);
             if (show) rows(steps);
             if (over) fold();
+            else renderLive();
         }
 
         /** The rows of steps that have none yet (a folded turn's are made when it is opened). */
@@ -225,7 +226,27 @@ final class Turns {
             }
         }
 
+        private void renderLive() {
+            if (over) return;
+            java.util.List<Sessions.Msg> all = new java.util.ArrayList<>();
+            for (Part p : parts) all.addAll(p.steps);
+            if (all.isEmpty()) return;
+            for (Part p : parts) {
+                if (p.said != null) continue;
+                if (open) rows(p);
+                p.box.setVisibility(open ? View.VISIBLE : View.GONE);
+            }
+            top.removeAllViews();
+            top.setVisibility(View.VISIBLE);
+            top.addView(WorkUi.working(c, all, host.ses(), open, () -> {
+                open = !open;
+                renderLive();
+                sync();
+            }), full());
+        }
+
         void sync() {
+            if (!over) renderLive();
             for (Part p : parts) {
                 int through = 0;
                 boolean show = true;

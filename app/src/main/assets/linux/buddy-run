@@ -1282,14 +1282,18 @@ tool, it's not missing, call it again in your next step." > "$S/system.md"
   fi
   # ZeroCode-style persistent `opencode serve` loopback daemon (avoids ~250MB Bun cold boot every message)
   local oc_port=4096 oc_url="http://127.0.0.1:4096" oc_pid="$HOME/.buddy/opencode-serve.pid" oc_attach=0
+  local oc_ok=0
   if command -v curl >/dev/null 2>&1; then
-    if curl -fsS --max-time 0.4 "$oc_url/global/health" >/dev/null 2>&1; then
-      [ -z "$SVC" ] && oc_attach=1
-    elif ! { [ -f "$oc_pid" ] && kill -0 "$(cat "$oc_pid" 2>/dev/null)" 2>/dev/null; }; then
-      mkdir -p "$HOME/.buddy"
-      nohup opencode serve --hostname 127.0.0.1 --port "$oc_port" >/root/.buddy/opencode-serve.log 2>&1 </dev/null &
-      echo $! > "$oc_pid"
-    fi
+    curl -fsS --max-time 1.2 "$oc_url/global/health" >/dev/null 2>&1 && oc_ok=1
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO- -T 1 "$oc_url/global/health" >/dev/null 2>&1 && oc_ok=1
+  fi
+  if [ "$oc_ok" = 1 ]; then
+    [ -z "$SVC" ] && oc_attach=1
+  elif ! { [ -f "$oc_pid" ] && kill -0 "$(cat "$oc_pid" 2>/dev/null)" 2>/dev/null; }; then
+    mkdir -p "$HOME/.buddy"
+    nohup opencode serve --hostname 127.0.0.1 --port "$oc_port" >/root/.buddy/opencode-serve.log 2>&1 </dev/null &
+    echo $! > "$oc_pid"
   fi
   local args=(run --format json)
   if [ "$oc_attach" = 1 ]; then

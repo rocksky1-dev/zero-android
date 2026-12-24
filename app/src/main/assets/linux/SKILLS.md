@@ -13,7 +13,7 @@
 5. **100% Native Local Pipeline:** Always use **Python (`PIL`/Pillow, `numpy`, `wave`), SVG (`rsvg-convert`), `ffmpeg`, and local Piper TTS** — never depend on third-party image generation websites.
 6. If any package is missing in the terminal (e.g. older setup), quickly install it once:
 ```bash
-apk add --no-cache python3 py3-pillow py3-numpy ffmpeg librsvg gcompat libstdc++ libgcc font-dejavu
+apk add --no-cache python3 py3-pillow py3-numpy ffmpeg gcompat libstdc++ libgcc font-dejavu
 ```
 
 ---

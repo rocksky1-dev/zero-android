@@ -251,11 +251,30 @@ final class Attachments {
 
     /** A picture opens in Buddy's own viewer (PictureActivity); another file in the app the user picks for it. */
     static void open(Context c, String id) {
+        Uri u = FilesProvider.attachmentUri(id);
+        File af = file(c, id);
+        if (af != null && af.isFile()) {
+            if (ZeroMediaViewer.canHandle(af.getName()) && ZeroMediaViewer.open(c, af, u)) return;
+            if (c instanceof android.app.Activity) {
+                String low = af.getName().toLowerCase(java.util.Locale.ROOT);
+                if (low.endsWith(".html") || low.endsWith(".htm") || low.endsWith(".svg")) {
+                    ZeroMediaCard.openHtmlPreview((android.app.Activity) c, af);
+                    return;
+                }
+                if (low.endsWith(".glb") || low.endsWith(".gltf")) {
+                    ZeroMediaCard.openGlbPreview((android.app.Activity) c, af);
+                    return;
+                }
+                if (ZeroMediaCard.isTextFile(af.getName())) {
+                    ZeroMediaCard.openTextViewer((android.app.Activity) c, af);
+                    return;
+                }
+            }
+        }
         if (isImage(id)) {
             PictureActivity.open(c, id);
             return;
         }
-        Uri u = FilesProvider.attachmentUri(id);
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW)
                 .setDataAndType(u, c.getContentResolver().getType(u))
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);

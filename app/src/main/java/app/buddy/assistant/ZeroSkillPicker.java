@@ -130,8 +130,8 @@ final class ZeroSkillPicker {
                 "motion-graphics",
                 "Motion Graphics",
                 "HyperFrames, LottieFiles, Opuscar, PixelFX & Earshot",
-                R.drawable.ms_auto_awesome,
-                0xFFEDE9FE, 0x337C5CFC, 0xFF6D28D9,
+                R.drawable.ic_skill_motion,
+                0xFFEDE9FE, 0x337C5CFC, 0x00000000,
                 "linux/motion-graphics-SKILL.md",
                 MOTION_GRAPHICS_REPOS
         ));
@@ -139,8 +139,8 @@ final class ZeroSkillPicker {
                 "ultimate-coder",
                 "Ultimate Coder",
                 "Android, UI/UX Pro Max & GameDev skills",
-                R.drawable.ms_terminal,
-                0xFFE0F2FE, 0x330284C7, 0xFF0284C7,
+                R.drawable.ic_skill_coder,
+                0xFFE0F2FE, 0x330284C7, 0x00000000,
                 "linux/ultimate-coder-SKILL.md",
                 ULTIMATE_CODER_REPOS
         ));
@@ -148,8 +148,8 @@ final class ZeroSkillPicker {
                 "blender-3d",
                 "Blender (3D)",
                 "CLI-Anything Blender harness + 1:1 live preview",
-                R.drawable.bd_cube,
-                0xFFFFEDD5, 0x33F97316, 0xFFEA580C,
+                R.drawable.ic_skill_blender,
+                0xFFFFEDD5, 0x33F97316, 0x00000000,
                 "linux/blender-3d-SKILL.md",
                 BLENDER_3D_REPOS
         ));
@@ -175,8 +175,10 @@ final class ZeroSkillPicker {
                 DARK ? new int[]{0x447C5CFC, 0x3338BDF8} : new int[]{0xFFF3E8FF, 0xFFE0F2FE});
         starBg.setCornerRadius(dp(a, 16));
         starTile.setBackground(starBg);
-        starTile.addView(icon(a, R.drawable.ms_auto_awesome, 0xFF7C3AED, 26),
-                new FrameLayout.LayoutParams(dp(a, 26), dp(a, 26), Gravity.CENTER));
+        ImageView bookIv = new ImageView(a);
+        bookIv.setImageResource(R.drawable.ic_skills_book);
+        bookIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        starTile.addView(bookIv, new FrameLayout.LayoutParams(dp(a, 28), dp(a, 28), Gravity.CENTER));
         header.addView(starTile, new LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)));
 
         LinearLayout hText = column(a);
@@ -301,8 +303,15 @@ final class ZeroSkillPicker {
 
         FrameLayout tile = new FrameLayout(a);
         tile.setBackground(rounded(a, DARK ? item.bgDark : item.bgLight, 16));
-        tile.addView(icon(a, item.iconRes, item.fgColor, 26),
-                new FrameLayout.LayoutParams(dp(a, 26), dp(a, 26), Gravity.CENTER));
+        if (item.fgColor == 0) {
+            ImageView iv = new ImageView(a);
+            iv.setImageResource(item.iconRes);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(iv, new FrameLayout.LayoutParams(dp(a, 30), dp(a, 30), Gravity.CENTER));
+        } else {
+            tile.addView(icon(a, item.iconRes, item.fgColor, 26),
+                    new FrameLayout.LayoutParams(dp(a, 26), dp(a, 26), Gravity.CENTER));
+        }
         card.addView(tile, new LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)));
 
         LinearLayout info = column(a);

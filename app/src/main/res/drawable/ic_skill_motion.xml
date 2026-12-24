@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Cinema frame body -->
+    <path
+        android:fillColor="#6D28D9"
+        android:pathData="M5,9.5C5,7.57 6.57,6 8.5,6h15C25.43,6 27,7.57 27,9.5v13c0,1.93 -1.57,3.5 -3.5,3.5h-15C6.57,26 5,24.43 5,22.5v-13z" />
+    <!-- Film sprocket holes left -->
+    <path android:fillColor="#C4B5FD" android:pathData="M7.3,9h2v2.4h-2zM7.3,14.8h2v2.4h-2zM7.3,20.6h2v2.4h-2z" />
+    <!-- Film sprocket holes right -->
+    <path android:fillColor="#C4B5FD" android:pathData="M22.7,9h2v2.4h-2zM22.7,14.8h2v2.4h-2zM22.7,20.6h2v2.4h-2z" />
+    <!-- Cinematic play triangle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.2,11.6L20.4,16l-7.2,4.4v-8.8z" />
+    <!-- Dynamic motion sparkle top-right -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M25.5,2.5l0.8,2.2 2.2,0.8 -2.2,0.8 -0.8,2.2 -0.8,-2.2 -2.2,-0.8 2.2,-0.8 0.8,-2.2z" />
+</vector>

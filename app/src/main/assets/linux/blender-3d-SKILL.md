@@ -45,8 +45,15 @@ At **every stage**:
    ```
 4. When possible, also save a flat/workbench or wireframe check frame to `/tmp/zero-blender-preview/workbench.png` (atomic rename via `workbench_tmp.png`).
 
-## 4. Model Export & Delivery
+## 4. Model Export & Live 3D GLB Delivery
 
-1. Save the editable `.blend` scene AND export a portable 3D file (`.glb` and/or `.obj`) into the active project/output folder.
-2. Push the final polished **1:1** render to `/tmp/zero-blender-preview/hero.png` and set `status.txt` to `Done · Final HERO render ready ✓`.
+1. Save the editable `.blend` scene AND export a portable `.glb` file to the active project/output folder.
+2. **Always also copy/export the live interactive `.glb` to `/tmp/zero-blender-preview/model.glb`** (atomic rename via `model_tmp.glb`) so the user can drag, rotate, and zoom it directly inside Zero's **Preview Monitor → 3D GLB** tab:
+   ```python
+   bpy.ops.export_scene.gltf(filepath='/tmp/zero-blender-preview/model_tmp.glb', export_format='GLB')
+   ```
+   ```sh
+   mv /tmp/zero-blender-preview/model_tmp.glb /tmp/zero-blender-preview/model.glb
+   ```
+3. Push the final polished **1:1** render to `/tmp/zero-blender-preview/hero.png` and set `status.txt` to `Done · Final HERO & 3D GLB ready ✓`.
 3. Clearly report the saved file paths (`.blend`, `.glb`/`.obj`, final PNG) and key scene stats (objects, vertex/poly count, render resolution).

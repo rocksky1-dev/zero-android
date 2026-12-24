@@ -380,11 +380,13 @@ final class Account {
     private Thread startDiskWatcher(java.util.concurrent.atomic.AtomicBoolean done, java.io.File watchRoot,
                                     int minPct, int maxPct, long expectedBytes, String stageLabel) {
         Thread t = new Thread(() -> {
-            long startSize = fullDirSize(watchRoot, done);
-            if (done.get()) return;
-            long lastDelta = 0L;
+            int uid = android.os.Process.myUid();
+            long rxStart = android.net.TrafficStats.getUidRxBytes(uid);
+            boolean hasTraffic = rxStart >= 0;
+            long lastRx = hasTraffic ? rxStart : 0L;
             long lastMs = System.currentTimeMillis();
             double emaBps = 0.0;
+            int quietTicks = 0;
             while (!done.get()) {
                 try {
                     Thread.sleep(750);
@@ -392,41 +394,38 @@ final class Account {
                     return;
                 }
                 if (done.get()) return;
-                long cur = fullDirSize(watchRoot, done);
-                if (done.get()) return;
-                // Only ever move forward monotonically (ignore temp file deletions during unpacking)
-                long delta = Math.max(lastDelta, Math.max(0L, cur - startSize));
                 long now = System.currentTimeMillis();
-                long dt = now - lastMs;
-                if (dt >= 600) {
-                    double instant = Math.max(0L, delta - lastDelta) * 1000.0 / Math.max(1L, dt);
-                    emaBps = emaBps <= 0.0 ? instant : (emaBps * 0.6 + instant * 0.4);
-                    lastDelta = delta;
-                    lastMs = now;
-                }
-                int pct;
-                if (expectedBytes > 0) {
-                    if (delta <= expectedBytes) {
-                        pct = minPct + (int) ((delta * (long) (maxPct - minPct)) / expectedBytes);
-                    } else {
-                        pct = maxPct;
-                    }
-                } else {
-                    pct = minPct;
-                }
+                long dt = Math.max(1L, now - lastMs);
+                long rxNow = hasTraffic ? android.net.TrafficStats.getUidRxBytes(uid) : -1L;
+                long downloaded = (hasTraffic && rxNow >= rxStart) ? (rxNow - rxStart) : 0L;
+                long stepBytes = (hasTraffic && rxNow >= lastRx) ? (rxNow - lastRx) : 0L;
+                double instantBps = stepBytes * 1000.0 / dt;
+                emaBps = emaBps <= 0.0 ? instantBps : (emaBps * 0.55 + instantBps * 0.45);
+                if (stepBytes < 4096) quietTicks++;
+                else quietTicks = 0;
+                lastRx = rxNow >= 0 ? rxNow : lastRx;
+                lastMs = now;
+
+                int pct = expectedBytes > 0
+                        ? minPct + (int) Math.min(maxPct - minPct, (downloaded * (long) (maxPct - minPct)) / expectedBytes)
+                        : minPct;
                 Context a = app;
-                String dStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, delta)
-                        : (delta / (1024 * 1024)) + " MB";
+                String dStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, downloaded)
+                        : (downloaded / (1024 * 1024)) + " MB";
                 long bps = (long) emaBps;
-                String sStr = a != null && bps > 2048
-                        ? " • " + android.text.format.Formatter.formatShortFileSize(a, bps) + "/s" : "";
                 String info;
-                if (expectedBytes > 0 && delta <= expectedBytes) {
-                    String tStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, expectedBytes)
-                            : (expectedBytes / (1024 * 1024)) + " MB";
-                    info = stageLabel + " • " + dStr + " / ~" + tStr + sStr;
+                if (quietTicks >= 3 && downloaded > 1024L * 1024L) {
+                    info = stageLabel + " • Unpacking & verifying… (" + dStr + " downloaded)";
                 } else {
-                    info = stageLabel + " • " + dStr + " installed" + sStr;
+                    String sStr = a != null && bps > 2048
+                            ? " • " + android.text.format.Formatter.formatShortFileSize(a, bps) + "/s" : "";
+                    if (expectedBytes > 0 && downloaded <= expectedBytes) {
+                        String tStr = a != null ? android.text.format.Formatter.formatShortFileSize(a, expectedBytes)
+                                : (expectedBytes / (1024 * 1024)) + " MB";
+                        info = stageLabel + " • " + dStr + " / ~" + tStr + sStr;
+                    } else {
+                        info = stageLabel + " • " + dStr + " downloaded" + sStr;
+                    }
                 }
                 setProgress(pct, info);
             }
@@ -650,39 +649,57 @@ final class Account {
                         }
                     }
                 } else if (agy()) {
-                    // signed in = its saved Google login (a file: Buddy's Linux has no keyring)
-                    String out = Linux.exec(app, "[ -x " + AGY_BIN + " ] || { echo NOTINSTALLED; exit 0; }; "
-                            + "[ -s " + AGY_TOKEN + " ] && echo AGY_SIGNED; echo VER=$(" + AGY_BIN + " --version 2>/dev/null)", 60);
-                    version = verOr(out);
-                    if (out.contains("NOTINSTALLED")) {
-                        settle(then, Step.NEED_INSTALL, "");
-                    } else if (out.contains("AGY_SIGNED")) {
-                        email = "";
-                        plan = "";
-                        settle(then, Step.SIGNED_IN, "");
-                        // its model list (depends on the plan), for the model picker: one lookup at a time, at most
-                        // every 10 minutes (each screen refreshes the account; the helper's ping also updates it)
-                        long now = System.currentTimeMillis();
-                        if (agyModelsBusy || now - agyModelsAt < 600_000) return;
-                        agyModelsBusy = true;
-                        String list;
-                        try {
-                            list = Linux.exec(app, "timeout 40 " + AGY_BIN + " models 2>/dev/null", 50);
-                        } finally {
-                            agyModelsBusy = false;
-                        }
-                        org.json.JSONArray a = new org.json.JSONArray();
-                        for (String line : list.split("\n")) {
-                            String[] f = line.trim().split("\t");
-                            if (f.length == 2 && f[0].matches("[A-Za-z0-9._-]+")) a.put(new org.json.JSONArray().put(f[0]).put(f[1].trim()));
-                        }
-                        if (a.length() > 0) {
-                            agyModelsAt = now;
-                            Prefs.setAgyModels(app, a.toString());
-                            Models.set("agy", a.toString());
-                        }
-                    } else {
-                        settle(then, Step.SIGNED_OUT, "");
+                    set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));
+                    java.util.concurrent.atomic.AtomicBoolean agyDone = new java.util.concurrent.atomic.AtomicBoolean(false);
+                    startDiskWatcher(agyDone, new java.io.File(Linux.root(app), "root/.local"), 52, 96, 85L * 1024 * 1024, "Antigravity");
+                    String o;
+                    try {
+                        // ZeroCode-style direct release manifest install (bypasses install.sh's Alpine musl rejection):
+                        // 1) Tries Google's android_arm64 manifest (native Android arm64 build)
+                        // 2) Falls back to linux_arm64 manifest with sha512 verification & gcompat
+                        // 3) Cleans all temp tarballs/manifests immediately & disables self-updater
+                        String agyScript =
+                                "set -e; "
+                                + "mkdir -p /root/.local/bin; "
+                                + "TMP=/tmp/zero-agy-install; rm -rf \"$TMP\"; mkdir -p \"$TMP\"; "
+                                + "trap 'rm -rf \"$TMP\" /tmp/agy-install.sh' EXIT; "
+                                + "BASE=https://antigravity-cli-auto-updater-974169037036.us-central1.run.app; "
+                                + "OK=0; "
+                                + "for plat in android_arm64 linux_arm64; do "
+                                + "  echo \"Trying $plat manifest...\"; "
+                                + "  M=$(curl -fsSL \"$BASE/manifests/$plat.json\" 2>/dev/null) || continue; "
+                                + "  URL=$(printf '%s' \"$M\" | jq -r '.url // empty' 2>/dev/null); "
+                                + "  SHA=$(printf '%s' \"$M\" | jq -r '.sha512 // empty' 2>/dev/null); "
+                                + "  VER=$(printf '%s' \"$M\" | jq -r '.version // empty' 2>/dev/null); "
+                                + "  [ -n \"$URL\" ] || continue; "
+                                + "  echo \"Downloading Antigravity $VER ($plat)...\"; "
+                                + "  curl -fL -sS -o \"$TMP/agy.tar.gz\" \"$URL\" || continue; "
+                                + "  if [ -n \"$SHA\" ]; then "
+                                + "    GOT=$(sha512sum \"$TMP/agy.tar.gz\" | cut -d' ' -f1); "
+                                + "    if [ \"$GOT\" != \"$SHA\" ]; then echo \"Checksum mismatch for $plat\"; continue; fi; "
+                                + "  fi; "
+                                + "  rm -rf \"$TMP/out\"; mkdir -p \"$TMP/out\"; "
+                                + "  tar -xzf \"$TMP/agy.tar.gz\" -C \"$TMP/out\" 2>/dev/null || continue; "
+                                + "  BIN=$(find \"$TMP/out\" -maxdepth 3 -type f \\( -name antigravity -o -name agy \\) | head -n 1); "
+                                + "  [ -n \"$BIN\" ] || continue; "
+                                + "  chmod 755 \"$BIN\"; "
+                                + "  mv -f \"$BIN\" " + AGY_BIN + ".real; "
+                                + "  printf '#!/bin/sh\nexport AGY_CLI_DISABLE_AUTO_UPDATE=1\nexec " + AGY_BIN + ".real \"$@\"\n' > " + AGY_BIN + "; "
+                                + "  chmod 755 " + AGY_BIN + "; "
+                                + "  if " + AGY_BIN + " --version >/dev/null 2>&1; then "
+                                + "    echo \"Installed Antigravity $VER ($plat)\"; OK=1; break; "
+                                + "  fi; "
+                                + "  echo \"$plat binary failed to start, trying next...\"; "
+                                + "done; "
+                                + "if [ \"$OK\" = 1 ]; then " + AGY_BIN + " --version && echo AGENT_OK; "
+                                + "else echo AGY_INSTALL_FAILED; exit 1; fi";
+                        o = Linux.exec(app, agyScript, 1800);
+                    } finally {
+                        agyDone.set(true);
+                    }
+                    setProgress(100, "Antigravity ready");
+                    if (!o.contains("AGENT_OK")) {
+                        throw new IOException("Antigravity direct install failed (both android_arm64 & linux_arm64): " + tail(o));
                     }
                 } else if (grok()) {
                     // signed in = its saved login (auth.json, which also has the account's email)
@@ -1038,11 +1055,11 @@ final class Account {
                     Helper.sync(app); // (also points apk and npm at the chosen download server, see Mirrors)
                     set(Step.INSTALLING, app.getString(R.string.account_installing_tools));
                     java.util.concurrent.atomic.AtomicBoolean apkDone = new java.util.concurrent.atomic.AtomicBoolean(false);
-                    startDiskWatcher(apkDone, new java.io.File(Linux.root(app), "usr"), 30, 50, 95L * 1024 * 1024, "Tools");
+                    startDiskWatcher(apkDone, new java.io.File(Linux.root(app), "usr"), 30, 50, 40L * 1024 * 1024, "Tools");
                     String o;
                     try {
                         o = Linux.exec(app, Linux.apk(240) + "update -q && " + Linux.apk(240) + "add -q bash curl jq libgcc libstdc++ ripgrep git "
-                                + "ca-certificates procps coreutils findutils python3 py3-pillow py3-numpy ffmpeg librsvg gcompat font-dejavu"
+                                + "ca-certificates procps coreutils findutils gcompat"
                                 + (claude() || agy() || grok() || vibe() || muse() || hermes() ? "" : " nodejs npm")
                                 + (agy() ? " util-linux-misc" : "") // script: Antigravity's sign-in needs a terminal
                                 + (vibe() ? " zstd" : "") // zstd for the glibc Vibe runs on
@@ -1059,9 +1076,27 @@ final class Account {
                     if (!o.contains("AGENT_OK")) throw new IOException(tail(o));
                 } else if (agy()) {
                     set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));
-                    // Google's installer picks the Alpine (musl) build and puts agy in ~/.local/bin
-                    String o = Linux.exec(app, "curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh"
-                            + " && bash /tmp/agy-install.sh 2>&1 | tail -5 && " + AGY_BIN + " --version && echo AGENT_OK", 1800);
+                    java.util.concurrent.atomic.AtomicBoolean agyDone = new java.util.concurrent.atomic.AtomicBoolean(false);
+                    startDiskWatcher(agyDone, new java.io.File(Linux.root(app), "root/.local"), 52, 96, 85L * 1024 * 1024, "Antigravity");
+                    String o;
+                    try {
+                        // Ensure gcompat exists, download official installer, bypass its Alpine musl block if present,
+                        // and always remove the temporary installer script.
+                        o = Linux.exec(app, "mkdir -p /root/.local/bin"
+                                + " && curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh"
+                                + " && sed -i 's/musl/disabled_musl_check/g' /tmp/agy-install.sh 2>/dev/null || true"
+                                + " && out=$(bash /tmp/agy-install.sh 2>&1);"
+                                + " rm -f /tmp/agy-install.sh /root/.cache/* 2>/dev/null;"
+                                + " printf '%s\n' \"$out\" | tail -8;"
+                                + " [ -x " + AGY_BIN + " ] && " + AGY_BIN + " --version && echo AGENT_OK"
+                                + " || { printf '%s\n' \"$out\" | grep -qi 'glibc\|musl' && echo AGY_GLIBC_BLOCK; }", 1800);
+                    } finally {
+                        agyDone.set(true);
+                    }
+                    if (o.contains("AGY_GLIBC_BLOCK")) {
+                        throw new IOException("Google's Antigravity CLI requires glibc (not Alpine musl). "
+                                + "Use OpenCode, Codex, or Own API Model inside Zero for now.");
+                    }
                     if (!o.contains("AGENT_OK")) throw new IOException(tail(o));
                 } else if (grok()) {
                     set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));
@@ -1114,7 +1149,7 @@ final class Account {
                 } else if (opencode()) {
                     set(Step.INSTALLING, app.getString(R.string.account_downloading, name()));
                     java.util.concurrent.atomic.AtomicBoolean ocDone = new java.util.concurrent.atomic.AtomicBoolean(false);
-                    startDiskWatcher(ocDone, new java.io.File(Linux.root(app), "usr/local/lib/node_modules"), 52, 96, 210L * 1024 * 1024, "OpenCode");
+                    startDiskWatcher(ocDone, new java.io.File(Linux.root(app), "usr/local/lib/node_modules"), 52, 96, 115L * 1024 * 1024, "OpenCode");
                     String o;
                     try {
                         // OpenCode 2 (npm @opencode/cli), always a fresh install (OC_REMOVE)
@@ -1152,7 +1187,11 @@ final class Account {
             + " /usr/local/bin/opencode /usr/local/bin/opencode2 2>/dev/null; done;";
 
     /** npm also fetches OpenCode's glibc build; Buddy's Alpine only runs the musl one, so drop the other (~200 MB). */
-    private static final String OC_GLIBC = " rm -rf /usr/local/lib/node_modules/@opencode/cli/node_modules/@opencode/cli-linux-arm64;";
+    private static final String OC_GLIBC = " rm -rf /usr/local/lib/node_modules/@opencode/cli/node_modules/@opencode/cli-linux-arm64"
+            + " /usr/local/lib/node_modules/@opencode/cli/node_modules/@opencode/cli-linux-x64*"
+            + " /usr/local/lib/node_modules/@opencode/cli/node_modules/@opencode/cli-darwin*"
+            + " /usr/local/lib/node_modules/@opencode/cli/node_modules/@opencode/cli-win32*"
+            + " /root/.npm/_cacache /root/.cache /var/cache/apk/* /tmp/npm.log 2>/dev/null;";
 
     private static final String AGY_BIN = "/root/.local/bin/agy";
     private static volatile boolean agyModelsBusy;
