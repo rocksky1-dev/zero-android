@@ -901,7 +901,6 @@ final class WorkUi {
             else if (stopped) h.append(took.isEmpty() ? "Stopped" : "Stopped " + took);
             else h.append(took.isEmpty() ? "Worked" : "Worked " + took);
             if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool" : " tools");
-        if (liveCount > 0) h.append(" · ").append(liveCount).append(" running");
             head = h.toString();
             many = "";
             preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
@@ -1043,6 +1042,7 @@ final class WorkUi {
         StringBuilder h = new StringBuilder();
         h.append(took.isEmpty() ? "Working" : "Working " + took);
         if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool" : " tools");
+        if (liveCount > 0) h.append(" · ").append(liveCount).append(" running");
         String head = h.toString();
         String preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
 
