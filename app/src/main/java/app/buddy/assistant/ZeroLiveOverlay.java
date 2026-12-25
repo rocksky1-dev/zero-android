@@ -108,6 +108,10 @@ final class ZeroLiveOverlay {
         });
     }
 
+    static boolean isShowing() {
+        return showing;
+    }
+
     private static void removeSafely(View v) {
         if (v != null && wm != null) {
             try { wm.removeViewImmediate(v); } catch (Throwable ignored) {}
@@ -127,8 +131,7 @@ final class ZeroLiveOverlay {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             wm.addView(glowView, lp);

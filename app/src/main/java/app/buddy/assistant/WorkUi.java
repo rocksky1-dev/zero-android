@@ -108,9 +108,7 @@ final class WorkUi {
 
     /** The run's running step: the last of its steps still open (it opens by itself, and has the live picture). */
     static boolean live(Sessions.Session ses, Sessions.Msg m) {
-        if (!ses.running || m.work == null || !m.work.running) return false;
-        java.util.List<Work> open = ses.open;
-        return !open.isEmpty() && open.get(open.size() - 1) == m.work;
+        return ses != null && ses.running && m != null && m.work != null && m.work.running;
     }
 
     /**
@@ -886,7 +884,7 @@ final class WorkUi {
                         else if (m.work.kind == Work.RUN) tRan++;
                         String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
                         String ttl = m.work.title() == null ? "" : m.work.title().trim();
-                        if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Ran: " : "") + cmd;
+                        if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? (m.work.running ? "Running: " : "Ran: ") : "") + cmd;
                         else if (!ttl.isEmpty()) lastLine = ttl;
                     }
                 }
@@ -903,6 +901,7 @@ final class WorkUi {
             else if (stopped) h.append(took.isEmpty() ? "Stopped" : "Stopped " + took);
             else h.append(took.isEmpty() ? "Worked" : "Worked " + took);
             if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool" : " tools");
+        if (liveCount > 0) h.append(" · ").append(liveCount).append(" running");
             head = h.toString();
             many = "";
             preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
@@ -1007,9 +1006,11 @@ final class WorkUi {
     static View working(Context a, List<Sessions.Msg> steps, Sessions.Session ses, boolean open, Runnable toggle) {
         int tools = 0;
         int ranCount = 0;
+        int liveCount = 0;
         int failCount = 0;
         long ms = 0;
         String lastLine = "";
+        String activeLine = "";
         for (Sessions.Msg m : steps) {
             if (m.ranMs > 0) ms += m.ranMs;
             if (m.thought != null) {
@@ -1020,15 +1021,24 @@ final class WorkUi {
             } else {
                 tools++;
                 if (m.work != null) {
+                    boolean isLive = WorkUi.live(ses, m);
                     if (m.work.failed) failCount++;
-                    else if (m.work.kind == Work.RUN && !WorkUi.live(ses, m)) ranCount++;
+                    else if (isLive) liveCount++;
+                    else if (m.work.kind == Work.RUN) ranCount++;
                     String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
                     String ttl = m.work.title() == null ? "" : m.work.title().trim();
-                    if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Running: " : "") + cmd;
-                    else if (!ttl.isEmpty()) lastLine = ttl;
+                    if (!cmd.isEmpty()) {
+                        String line = (m.work.kind == Work.RUN ? (isLive ? "Running: " : "Ran: ") : "") + cmd;
+                        if (isLive) activeLine = line;
+                        else lastLine = line;
+                    } else if (!ttl.isEmpty()) {
+                        if (isLive) activeLine = ttl;
+                        else lastLine = ttl;
+                    }
                 }
             }
         }
+        if (!activeLine.isEmpty()) lastLine = activeLine;
         String took = ms > 0 ? time(a, Math.max(1000, ms)) : "";
         StringBuilder h = new StringBuilder();
         h.append(took.isEmpty() ? "Working" : "Working " + took);

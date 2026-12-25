@@ -3587,7 +3587,20 @@ final class ChatHub {
         return lastRunEndedAt;
     }
 
+    private int lastBgCount = -1;
+    private void syncBgService() {
+        int cnt = runningCount();
+        if (cnt == lastBgCount) return;
+        lastBgCount = cnt;
+        String sub = "";
+        if (cnt > 0 && sessions.current != null && sessions.current.status != null) {
+            sub = sessions.current.status;
+        }
+        ZeroWorkService.sync(app, cnt, sub);
+    }
+
     void changed() {
+        syncBgService();
         CodexLive.refresh(); // a live call's status follows the chat (Working on it…)
         boolean now = runningCount() > 0;
         if (wasRunning && !now) {

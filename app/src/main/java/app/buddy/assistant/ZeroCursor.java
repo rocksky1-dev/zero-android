@@ -8,6 +8,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -131,8 +133,9 @@ final class ZeroCursor {
             }
             DisplayMetrics dm = svc.getResources().getDisplayMetrics();
             float d = dm.density;
-            int w = Math.max(1, dm.widthPixels);
-            int h = Math.max(1, dm.heightPixels);
+            Rect bounds = newWm.getMaximumWindowMetrics().getBounds();
+            int w = Math.max(1, bounds.width() > 0 ? bounds.width() : dm.widthPixels);
+            int h = Math.max(1, bounds.height() > 0 ? bounds.height() : dm.heightPixels);
             sizePx = Math.max(26, Math.round(34 * d));
 
             FrameLayout newRoot = new FrameLayout(svc);
@@ -164,6 +167,13 @@ final class ZeroCursor {
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             wlp.gravity = Gravity.TOP | Gravity.START;
+            wlp.x = 0;
+            wlp.y = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else {
+                wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
             newWm.addView(newRoot, wlp);
 
             wm = newWm;
@@ -231,13 +241,16 @@ final class ZeroCursor {
                 ensure(svc);
                 if (!attached || root == null || cursor == null) return;
 
+                int[] winLoc = new int[2];
+                try { root.getLocationOnScreen(winLoc); } catch (Throwable ignored) {}
+                Rect mb = wm != null ? wm.getMaximumWindowMetrics().getBounds() : null;
                 DisplayMetrics dm = svc.getResources().getDisplayMetrics();
-                float maxX = Math.max(0f, dm.widthPixels - 1f);
-                float maxY = Math.max(0f, dm.heightPixels - 1f);
-                final float sxIn = clamp(rawSx, 0f, maxX);
-                final float syIn = clamp(rawSy, 0f, maxY);
-                final float fx = clamp(rawEx, 0f, maxX);
-                final float fy = clamp(rawEy, 0f, maxY);
+                float maxX = Math.max(0f, (mb != null && mb.width() > 0 ? mb.width() : dm.widthPixels) - 1f);
+                float maxY = Math.max(0f, (mb != null && mb.height() > 0 ? mb.height() : dm.heightPixels) - 1f);
+                final float sxIn = clamp(rawSx - winLoc[0], 0f, maxX);
+                final float syIn = clamp(rawSy - winLoc[1], 0f, maxY);
+                final float fx = clamp(rawEx - winLoc[0], 0f, maxX);
+                final float fy = clamp(rawEy - winLoc[1], 0f, maxY);
 
                 animGen++;
                 final int gen = animGen;
@@ -339,8 +352,10 @@ final class ZeroCursor {
         if (!isServiceAlive(svc) || !Float.isFinite(x) || !Float.isFinite(y)) return;
         main.post(() -> {
             try {
-                if (!isServiceAlive(svc) || !attached || ripple == null) return;
-                ripple.pulse(x, y);
+                if (!isServiceAlive(svc) || !attached || ripple == null || root == null) return;
+                int[] winLoc = new int[2];
+                try { root.getLocationOnScreen(winLoc); } catch (Throwable ignored) {}
+                ripple.pulse(x - winLoc[0], y - winLoc[1]);
             } catch (Throwable ignored) {}
         });
     }

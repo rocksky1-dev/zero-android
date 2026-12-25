@@ -755,6 +755,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         zap.leftMargin = zap.rightMargin = dp(this, 12);
         zap.bottomMargin = dp(this, 6);
         zap.topMargin = dp(this, 2);
+        zeroActivity.view.setVisibility(View.GONE);
         root.addView(zeroActivity.view, zap);
         zeroModeStrip = buildZeroModeStrip();
         LinearLayout.LayoutParams msp = full();
@@ -4733,7 +4734,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         Sessions.Session busy = WorkLine.busyMember(hub, ses);
         // (what goes on, and how long it has worked unless the line says a wait of its own or the engine's work)
         window.refresh(ses.running || busy != null, WorkLine.line(this, ses, busy), WorkLine.timed(ses, busy));
-        if (zeroActivity != null) zeroActivity.updateForSession(ses, busy);
+        if (zeroActivity != null) zeroActivity.view.setVisibility(View.GONE);
         // its page and its hidden screen are in its running step while it works (paused in the page by the user: the
         // page's own card stays, with its Continue)
         BuddyService svc = BuddyService.get();
@@ -4869,7 +4870,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         options.setImageTintList(ColorStateList.valueOf(ses.awake || ses.schedule != null || !ses.allowed.isEmpty() ? ACCENT : MUTED));
         if (hint != null) hint.setText(hintText());
         if (zeroActivity != null) {
-            zeroActivity.updateForSession(ses, WorkLine.busyMember(hub, ses));
+            zeroActivity.view.setVisibility(View.GONE);
         }
         // (a team's members can work while the chat's own agent doesn't: the line and its Stop are theirs then)
         Sessions.Session busy = WorkLine.busyMember(hub, ses);

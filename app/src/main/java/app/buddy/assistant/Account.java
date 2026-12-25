@@ -658,42 +658,7 @@ final class Account {
                         // 1) Tries Google's android_arm64 manifest (native Android arm64 build)
                         // 2) Falls back to linux_arm64 manifest with sha512 verification & gcompat
                         // 3) Cleans all temp tarballs/manifests immediately & disables self-updater
-                        String agyScript =
-                                "set -e; "
-                                + "mkdir -p /root/.local/bin; "
-                                + "TMP=/tmp/zero-agy-install; rm -rf \"$TMP\"; mkdir -p \"$TMP\"; "
-                                + "trap 'rm -rf \"$TMP\" /tmp/agy-install.sh' EXIT; "
-                                + "BASE=https://antigravity-cli-auto-updater-974169037036.us-central1.run.app; "
-                                + "OK=0; "
-                                + "for plat in android_arm64 linux_arm64; do "
-                                + "  echo \"Trying $plat manifest...\"; "
-                                + "  M=$(curl -fsSL \"$BASE/manifests/$plat.json\" 2>/dev/null) || continue; "
-                                + "  URL=$(printf '%s' \"$M\" | jq -r '.url // empty' 2>/dev/null); "
-                                + "  SHA=$(printf '%s' \"$M\" | jq -r '.sha512 // empty' 2>/dev/null); "
-                                + "  VER=$(printf '%s' \"$M\" | jq -r '.version // empty' 2>/dev/null); "
-                                + "  [ -n \"$URL\" ] || continue; "
-                                + "  echo \"Downloading Antigravity $VER ($plat)...\"; "
-                                + "  curl -fL -sS -o \"$TMP/agy.tar.gz\" \"$URL\" || continue; "
-                                + "  if [ -n \"$SHA\" ]; then "
-                                + "    GOT=$(sha512sum \"$TMP/agy.tar.gz\" | cut -d' ' -f1); "
-                                + "    if [ \"$GOT\" != \"$SHA\" ]; then echo \"Checksum mismatch for $plat\"; continue; fi; "
-                                + "  fi; "
-                                + "  rm -rf \"$TMP/out\"; mkdir -p \"$TMP/out\"; "
-                                + "  tar -xzf \"$TMP/agy.tar.gz\" -C \"$TMP/out\" 2>/dev/null || continue; "
-                                + "  BIN=$(find \"$TMP/out\" -maxdepth 3 -type f \\( -name antigravity -o -name agy \\) | head -n 1); "
-                                + "  [ -n \"$BIN\" ] || continue; "
-                                + "  chmod 755 \"$BIN\"; "
-                                + "  mv -f \"$BIN\" " + AGY_BIN + ".real; "
-                                + "  printf '#!/bin/sh\nexport AGY_CLI_DISABLE_AUTO_UPDATE=1\nexec " + AGY_BIN + ".real \"$@\"\n' > " + AGY_BIN + "; "
-                                + "  chmod 755 " + AGY_BIN + "; "
-                                + "  if " + AGY_BIN + " --version >/dev/null 2>&1; then "
-                                + "    echo \"Installed Antigravity $VER ($plat)\"; OK=1; break; "
-                                + "  fi; "
-                                + "  echo \"$plat binary failed to start, trying next...\"; "
-                                + "done; "
-                                + "if [ \"$OK\" = 1 ]; then " + AGY_BIN + " --version && echo AGENT_OK; "
-                                + "else echo AGY_INSTALL_FAILED; exit 1; fi";
-                        o = Linux.exec(app, agyScript, 1800);
+                        o = Linux.exec(app, agyInstallScript(), 1800);
                     } finally {
                         agyDone.set(true);
                     }
@@ -1082,14 +1047,7 @@ final class Account {
                     try {
                         // Ensure gcompat exists, download official installer, bypass its Alpine musl block if present,
                         // and always remove the temporary installer script.
-                        o = Linux.exec(app, "mkdir -p /root/.local/bin"
-                                + " && curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh"
-                                + " && sed -i 's/musl/disabled_musl_check/g' /tmp/agy-install.sh 2>/dev/null || true"
-                                + " && out=$(bash /tmp/agy-install.sh 2>&1);"
-                                + " rm -f /tmp/agy-install.sh /root/.cache/* 2>/dev/null;"
-                                + " printf '%s\n' \"$out\" | tail -8;"
-                                + " [ -x " + AGY_BIN + " ] && " + AGY_BIN + " --version && echo AGENT_OK"
-                                + " || { printf '%s\n' \"$out\" | grep -qiE 'glibc|musl' && echo AGY_GLIBC_BLOCK; }", 1800);
+                        o = Linux.exec(app, agyInstallScript(), 1800);
                     } finally {
                         agyDone.set(true);
                     }
@@ -2003,4 +1961,54 @@ final class Account {
         s = s.trim();
         return s.length() > 300 ? "…" + s.substring(s.length() - 300) : s;
     }
+
+    private static String agyInstallScript() {
+        return "mkdir -p /root/.local/bin; "
+                + "TMP=/tmp/zero-agy-install; rm -rf \"$TMP\"; mkdir -p \"$TMP\"; "
+                + "trap 'rm -rf \"$TMP\" /tmp/agy-install.sh' EXIT; "
+                + "command -v curl >/dev/null && command -v jq >/dev/null && command -v tar >/dev/null && [ -e /lib/ld-linux-aarch64.so.1 ] "
+                + "|| apk add --no-cache -q curl ca-certificates jq tar gzip bash gcompat libstdc++ libgcc >/dev/null 2>&1 || true; "
+                + "BASE=https://antigravity-cli-auto-updater-974169037036.us-central1.run.app; "
+                + "OK=0; ERR=''; "
+                + "for plat in android_arm64 linux_arm64; do "
+                + "  echo \"Trying $plat manifest...\"; "
+                + "  M=$(curl -fsSL --connect-timeout 15 --max-time 45 \"$BASE/manifests/$plat.json\" 2>&1); "
+                + "  if [ $? -ne 0 ]; then ERR=\"$plat manifest: $M\"; continue; fi; "
+                + "  URL=$(printf '%s' \"$M\" | jq -r '.url // empty' 2>/dev/null); "
+                + "  SHA=$(printf '%s' \"$M\" | jq -r '.sha512 // empty' 2>/dev/null); "
+                + "  VER=$(printf '%s' \"$M\" | jq -r '.version // empty' 2>/dev/null); "
+                + "  if [ -z \"$URL\" ]; then ERR=\"$plat: empty URL in manifest\"; continue; fi; "
+                + "  echo \"Downloading Antigravity $VER ($plat)...\"; "
+                + "  DLOG=$(curl -fL --connect-timeout 15 --retry 2 -sS -o \"$TMP/agy.tar.gz\" \"$URL\" 2>&1); "
+                + "  if [ $? -ne 0 ]; then ERR=\"$plat download: $DLOG\"; continue; fi; "
+                + "  if [ -n \"$SHA\" ]; then "
+                + "    GOT=$(sha512sum \"$TMP/agy.tar.gz\" | cut -d' ' -f1); "
+                + "    if [ \"$GOT\" != \"$SHA\" ]; then ERR=\"$plat checksum mismatch\"; continue; fi; "
+                + "  fi; "
+                + "  rm -rf \"$TMP/out\"; mkdir -p \"$TMP/out\"; "
+                + "  tar -xzf \"$TMP/agy.tar.gz\" -C \"$TMP/out\" 2>/dev/null || { ERR=\"$plat tar extract failed\"; continue; }; "
+                + "  BIN=$(find \"$TMP/out\" -maxdepth 4 -type f \\( -name antigravity -o -name agy \\) | head -n 1); "
+                + "  [ -n \"$BIN\" ] || { ERR=\"$plat binary not found in archive\"; continue; }; "
+                + "  chmod 755 \"$BIN\"; "
+                + "  mv -f \"$BIN\" " + AGY_BIN + ".real; "
+                + "  printf '#!/bin/sh\nexport AGY_CLI_DISABLE_AUTO_UPDATE=1\nexec " + AGY_BIN + ".real \"$@\"\n' > " + AGY_BIN + "; "
+                + "  chmod 755 " + AGY_BIN + "; "
+                + "  if " + AGY_BIN + " --version >/dev/null 2>&1; then "
+                + "    echo \"Installed Antigravity $VER ($plat)\"; OK=1; break; "
+                + "  fi; "
+                + "  ERR=\"$plat binary failed --version: $(" + AGY_BIN + " --version 2>&1 | head -n 2)\"; "
+                + "done; "
+                + "if [ \"$OK\" != 1 ]; then "
+                + "  echo \"Trying official install.sh fallback...\"; "
+                + "  if curl -fsSL --connect-timeout 15 https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh 2>/dev/null; then "
+                + "    sed -i 's/musl/disabled_musl_check/g' /tmp/agy-install.sh 2>/dev/null || true; "
+                + "    out=$(bash /tmp/agy-install.sh 2>&1); "
+                + "    if [ -x " + AGY_BIN + " ] && " + AGY_BIN + " --version >/dev/null 2>&1; then OK=1; "
+                + "    else ERR=\"install.sh: $(printf '%s' \"$out\" | tail -n 3)\"; fi; "
+                + "  fi; "
+                + "fi; "
+                + "if [ \"$OK\" = 1 ]; then " + AGY_BIN + " --version && echo AGENT_OK; "
+                + "else echo \"AGY_INSTALL_FAILED: $ERR\"; exit 1; fi";
+    }
+
 }

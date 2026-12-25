@@ -617,7 +617,7 @@
     <!-- Status while an agent works and has no step to show yet (chat strip, the bubble's status pill). -->
     <string name="chat_working">Working…</string>
     <!-- The line above a chat while its agent works, when the agent has sent nothing for a while: it waits for its model (%1$s: the agent, e.g. Grok; %2$s: for how long, e.g. "4 min"). -->
-    <string name="chat_waiting_model">Waiting for %1$s\'s answer · %2$s</string>
+    <string name="chat_waiting_model">Waiting for Agent · %2$s</string>
 
     <!-- Chat screen: composer and empty chat -->
     <!-- Read by TalkBack for the paperclip button. -->

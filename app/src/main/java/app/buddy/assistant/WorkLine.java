@@ -74,9 +74,11 @@ final class WorkLine {
         head.setMinimumHeight(dp(a, 48));
         head.setPaddingRelative(dp(a, 16), dp(a, 2), dp(a, 8), dp(a, 2));
         FrameLayout mark = new FrameLayout(a);
-        mark.addView(spinner(a, 18), new FrameLayout.LayoutParams(dp(a, 18), dp(a, 18), Gravity.CENTER));
-        head.addView(mark, new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20)));
+        mark.addView(ZeroAnim.mascotView(a, 28, ZeroAnim.LOOKING),
+                new FrameLayout.LayoutParams(dp(a, 28), dp(a, 28), Gravity.CENTER));
+        head.addView(mark, new LinearLayout.LayoutParams(dp(a, 30), dp(a, 30)));
         title = text(a, "", 14, TEXT);
+        title.setTypeface(sans(a, 600));
         title.setMaxLines(2); // ("Waiting for Codex's answer · 40 s" beside Stop)
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setFontFeatureSettings("tnum");

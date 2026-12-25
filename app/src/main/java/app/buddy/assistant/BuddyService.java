@@ -344,7 +344,9 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
      */
     @Override
     public boolean onUnbind(Intent intent) {
-        ZeroCursor.detach();
+        try { ZeroCursor.detach(); } catch (Throwable ignored) {}
+        try { ZeroLiveOverlay.hide(); } catch (Throwable ignored) {}
+        try { if (control != null) control.end(); } catch (Throwable ignored) {}
         Prefs.setAccessWanted(this, false);
         return super.onUnbind(intent);
     }
@@ -481,6 +483,7 @@ public class BuddyService extends AccessibilityService implements McpServer.Hand
     public void onDestroy() {
         try {
             ZeroCursor.detach();
+            ZeroLiveOverlay.hide();
             Background.stopWifiWait(this);
             Events.stop(this);
             DebugLock.stop(this);

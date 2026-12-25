@@ -66,6 +66,16 @@ final class ZeroEdgeOverlay {
             if (pillSub != null && stepText != null && !stepText.trim().isEmpty()) {
                 pillSub.setText(stepText.trim());
             }
+            if (pillWrap != null && pillWrap.isAttachedToWindow() && wm != null) {
+                try {
+                    WindowManager.LayoutParams lp = (WindowManager.LayoutParams) pillWrap.getLayoutParams();
+                    int wantY = ZeroLiveOverlay.isShowing() ? Ui.dp(svc, 108) : Ui.dp(svc, 24);
+                    if (lp != null && lp.y != wantY) {
+                        lp.y = wantY;
+                        wm.updateViewLayout(pillWrap, lp);
+                    }
+                } catch (Throwable ignored) {}
+            }
         });
     }
 
@@ -210,7 +220,7 @@ final class ZeroEdgeOverlay {
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            lp.y = Ui.dp(svc, 24);
+            lp.y = ZeroLiveOverlay.isShowing() ? Ui.dp(svc, 108) : Ui.dp(svc, 24);
 
             pillWrap.setAlpha(0f);
             pillWrap.setTranslationY(Ui.dp(svc, 36));
