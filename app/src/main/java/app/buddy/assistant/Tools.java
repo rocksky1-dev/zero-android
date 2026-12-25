@@ -1508,6 +1508,9 @@ final class Tools {
             String toast = svc.takeToast(TOAST_FRESH_MS);
             if (toast != null) sb.append("\n(A toast just showed: \"").append(clip(toast)).append("\")\n");
             sb.append(Tips.once(svc, McpServer.CALLER_CHAT.get(), app));
+            if ("com.google.android.youtube".equals(app)) {
+                sb.append("\n(YouTube tip: skip Sponsored/Ad cards at the top and directly tap the matching video or channel result.)\n");
+            }
         }
         return sb.toString();
     }

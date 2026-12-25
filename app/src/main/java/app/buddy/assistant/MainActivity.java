@@ -28,6 +28,8 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
     /** The archived chats are shown instead of the others (see setArchivedView). */
     private boolean showArchived;
     private FrameLayout navSlot;
+    private int lastNavBadge = -1;
+    private boolean lastNavDark;
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -244,8 +246,13 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         list.removeCallbacks(renderLater);
         renderQueued = false;
         list.removeAllViews();
-        navSlot.removeAllViews();
-        navSlot.addView(bottomNav(this, NAV_CHATS, hub.runningCount()));
+        int curBadge = hub.runningCount();
+        if (navSlot.getChildCount() == 0 || lastNavBadge != curBadge || lastNavDark != DARK) {
+            lastNavBadge = curBadge;
+            lastNavDark = DARK;
+            navSlot.removeAllViews();
+            navSlot.addView(bottomNav(this, NAV_CHATS, curBadge));
+        }
 
         // header
         SetupState setup = new SetupState(this);
@@ -253,7 +260,6 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         LinearLayout top = row(this);
         top.setPaddingRelative(dp(this, 20), dp(this, 12), dp(this, 20), 0);
         FrameLayout tile = new FrameLayout(this);
-        tile.setBackgroundResource(R.drawable.ic_launcher_background);
         tile.setClipToOutline(true);
         tile.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override
@@ -263,8 +269,11 @@ public class MainActivity extends Screen implements ChatHub.Listener, Account.Li
         });
         ImageView face = new ImageView(this);
         face.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        face.setImageResource(R.drawable.zero_logo_card);
+        android.graphics.Bitmap lbm = ZeroGlass.logoBitmap(this);
+        if (lbm != null) face.setImageBitmap(lbm);
+        else face.setImageResource(R.drawable.zero_logo_card);
         tile.setBackground(ZeroGlass.glassSurface(this, 12));
+        ZeroGlass.applyFloatShadow(tile, 4, DARK);
         tile.addView(face, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         top.addView(tile, new LinearLayout.LayoutParams(dp(this, 38), dp(this, 38)));
         LinearLayout name = column(this);

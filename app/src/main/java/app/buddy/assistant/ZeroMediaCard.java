@@ -95,7 +95,7 @@ final class ZeroMediaCard {
     }
 
     private static boolean is3dGlb(String low) {
-        return low.endsWith(".glb") || low.endsWith(".gltf");
+        return low.endsWith(".glb") || low.endsWith(".gltf") || low.endsWith(".obj");
     }
 
     static boolean isTextFile(String name) {
@@ -479,11 +479,11 @@ final class ZeroMediaCard {
         d.show();
     }
 
-    /** Full-screen interactive touch-orbit 3D GLB/GLTF viewer. */
+    /** Full-screen offline interactive touch-orbit 3D GLB/GLTF/OBJ viewer. */
     @SuppressLint("SetJavaScriptEnabled")
     static void openGlbPreview(Activity a, File file) {
-        if (file.length() > 12L * 1024L * 1024L) {
-            Toast.makeText(a, "3D file is larger than 12 MB — tap Save to open externally.", Toast.LENGTH_LONG).show();
+        if (file == null || !file.isFile()) {
+            Toast.makeText(a, "3D file not found.", Toast.LENGTH_SHORT).show();
             return;
         }
         final Dialog d = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
@@ -516,35 +516,13 @@ final class ZeroMediaCard {
 
         final WebView web = new WebView(a);
         web.setBackgroundColor(0xFF0B1120);
-        WebSettings ws = web.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         d.setOnDismissListener(x -> { try { web.destroy(); } catch (Throwable ignored) {} });
         d.setContentView(root);
         d.show();
 
-        new Thread(() -> {
-            try {
-                ByteArrayOutputStream out = new ByteArrayOutputStream((int) file.length());
-                try (FileInputStream in = new FileInputStream(file)) {
-                    byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-                }
-                String b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-                String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                        + "<style>html,body{margin:0;height:100%;background:#0b1120;overflow:hidden;}"
-                        + "model-viewer{width:100%;height:100%;}</style>"
-                        + "<script type='module' src='https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js'></script></head>"
-                        + "<body><model-viewer src='data:model/gltf-binary;base64," + b64
-                        + "' camera-controls auto-rotate shadow-intensity='1' environment-image='neutral'></model-viewer></body></html>";
-                MAIN.post(() -> web.loadDataWithBaseURL("https://zero.local/", html, "text/html", "utf-8", null));
-            } catch (Throwable e) {
-                MAIN.post(() -> Toast.makeText(a, "3D preview failed.", Toast.LENGTH_SHORT).show());
-            }
-        }, "zero-card-glb").start();
+        ZeroGlbViewer.loadModel(a, web, file);
     }
 
     /** Full-screen built-in instant Text/Code/Markdown viewer inside Zero. */

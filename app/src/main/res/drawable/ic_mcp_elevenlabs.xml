@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Clean crisp white rounded tile matching ElevenLabs brand mark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,2h18c2.8,0 5,2.2 5,5v18c0,2.8 -2.2,5 -5,5H7c-2.8,0 -5,-2.2 -5,-5V7c0,-2.8 2.2,-5 5,-5z" />
+    <!-- Iconic ElevenLabs || vertical black bars -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M11.2,7.5h3.6v17h-3.6zM17.2,7.5h3.6v17h-3.6z" />
+</vector>

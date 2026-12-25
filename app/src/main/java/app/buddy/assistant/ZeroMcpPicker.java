@@ -89,6 +89,10 @@ final class ZeroMcpPicker {
                 R.drawable.ic_mcp_gmail, "",
                 "Google OAuth Bearer Token", "ya29...",
                 "Enter your Gmail MCP server URL and OAuth access token."));
+        CATALOG.add(new ServerItem("elevenlabs", "ElevenLabs", "AI voices, SFX, music & dubbing.",
+                R.drawable.ic_mcp_elevenlabs, "",
+                "ElevenLabs API Key", "sk_...",
+                "Enter your ElevenLabs MCP or proxy server URL (e.g. local elevenlabs-mcp bridge) and paste your API key from elevenlabs.io/app/api/api-keys (free tier: 10k credits/mo). Note: api.elevenlabs.io/v1/mcp uses OAuth instead of a direct API key."));
     }
 
     private ZeroMcpPicker() {

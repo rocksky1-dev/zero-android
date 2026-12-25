@@ -444,6 +444,7 @@ final class Ui {
         if ("claude".equals(backend)) return R.drawable.ic_agent_claude;
         if ("agy".equals(backend)) return R.drawable.ic_agent_agy;
         if ("muse".equals(backend)) return R.drawable.ic_agent_muse;
+        if ("pi".equals(backend)) return R.drawable.ic_agent_pi;
         return 0;
     }
 
@@ -2303,7 +2304,7 @@ final class Ui {
 
         FrameLayout pillFrame = new FrameLayout(a);
         pillFrame.setBackground(ZeroGlass.navPill(a));
-        pillFrame.setElevation(dp(a, DARK ? 10 : 8));
+        ZeroGlass.applyFloatShadow(pillFrame, DARK ? 12 : 10, DARK);
         pillFrame.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
         pillFrame.setClipToPadding(false);
 

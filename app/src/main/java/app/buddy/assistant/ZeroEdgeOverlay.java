@@ -165,6 +165,7 @@ final class ZeroEdgeOverlay {
             pillSub.setTextColor(Ui.DARK ? 0xFFC5D5F5 : ZeroGlass.NAVY_MUTED);
             pillSub.setTypeface(Ui.sans(svc, 500));
             pillSub.setSingleLine(true);
+            pillSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
             tx.addView(pillSub);
 
             pillWrap.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));

@@ -27,7 +27,16 @@ import java.security.SecureRandom;
  */
 final class ZeroOAuth {
     static final String DEFAULT_GOOGLE_CLIENT_ID = "467423766410-sel2kcgka8a5fd225g82qlmm88l7ao4u.apps.googleusercontent.com";
-    static final String REDIRECT_URI = "app.zero.shivam://oauth";
+    /** Google OAuth 2.0 compliant single-slash reverse-client-ID redirect URI (RFC 8252). */
+    static String redirectUriFor(String clientId) {
+        String id = (clientId == null || clientId.trim().isEmpty()) ? DEFAULT_GOOGLE_CLIENT_ID : clientId.trim();
+        if (id.endsWith(".apps.googleusercontent.com")) {
+            String prefix = id.substring(0, id.length() - ".apps.googleusercontent.com".length());
+            return "com.googleusercontent.apps." + prefix + ":/oauth2redirect";
+        }
+        return "app.zero.shivam:/oauth2redirect";
+    }
+    static final String REDIRECT_URI = redirectUriFor(DEFAULT_GOOGLE_CLIENT_ID);
     static final String SIGNING_SHA1 = "13:D7:3E:EA:1D:80:0C:FF:FF:83:24:4D:3E:01:F6:EB:18:43:B8:4C";
     static final String SIGNING_SHA256 = "FE:FD:AB:FA:F6:12:42:7F:37:A8:27:08:EA:3E:51:90:6D:A9:AB:E7:CD:C2:3A:3D:0F:35:46:CF:C2:CD:E2:97";
     private static final String PREFS = "zero_oauth_prefs";
@@ -109,7 +118,7 @@ final class ZeroOAuth {
             String authUrl = GOOGLE_AUTH
                     + "?response_type=code"
                     + "&client_id=" + enc(resolvedId)
-                    + "&redirect_uri=" + enc(REDIRECT_URI)
+                    + "&redirect_uri=" + enc(redirectUriFor(resolvedId))
                     + "&scope=" + enc(scopeFor(serviceId))
                     + "&access_type=offline"
                     + "&prompt=consent"
@@ -127,7 +136,10 @@ final class ZeroOAuth {
     static boolean handleRedirect(Activity a, Intent intent) {
         if (intent == null || intent.getData() == null) return false;
         Uri u = intent.getData();
-        if (!"app.zero.shivam".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return false;
+        String scheme = u.getScheme() == null ? "" : u.getScheme();
+        boolean okReverse = scheme.startsWith("com.googleusercontent.apps.");
+        boolean okLegacy = "app.zero.shivam".equals(scheme);
+        if (!okReverse && !okLegacy) return false;
 
         String err = u.getQueryParameter("error");
         if (err != null && !err.isEmpty()) {
@@ -155,7 +167,7 @@ final class ZeroOAuth {
                 String body = "grant_type=authorization_code"
                         + "&code=" + enc(code)
                         + "&client_id=" + enc(clientId)
-                        + "&redirect_uri=" + enc(REDIRECT_URI)
+                        + "&redirect_uri=" + enc(redirectUriFor(clientId))
                         + "&code_verifier=" + enc(verifier);
                 HttpURLConnection conn = (HttpURLConnection) new URL(GOOGLE_TOKEN).openConnection();
                 conn.setRequestMethod("POST");

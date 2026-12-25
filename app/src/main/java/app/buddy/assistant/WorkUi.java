@@ -853,14 +853,17 @@ final class WorkUi {
      */
     static final class Summary {
         final String head, many, preview;
+        final int ranCount, failCount, tools, thoughts;
         final Set<Integer> kinds = new LinkedHashSet<>();
         final boolean bad, stopped;
 
         Summary(Context a, List<Sessions.Msg> steps) {
             long ms = 0;
             String end = "";
-            int tools = 0;
-            int thoughts = 0;
+            int tTools = 0;
+            int tThoughts = 0;
+            int tRan = 0;
+            int tFail = 0;
             boolean known = false;
             String lastLine = "";
             for (Sessions.Msg m : steps) {
@@ -870,15 +873,17 @@ final class WorkUi {
                     known = true;
                 }
                 if (m.thought != null) {
-                    thoughts++;
+                    tThoughts++;
                     if (lastLine.isEmpty()) {
                         String th = m.thought.replace('\n', ' ').trim();
                         if (!th.isEmpty()) lastLine = th;
                     }
                 } else {
-                    tools++;
+                    tTools++;
                     if (m.work != null) {
                         kinds.add(m.work.kind);
+                        if (m.work.failed) tFail++;
+                        else if (m.work.kind == Work.RUN) tRan++;
                         String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
                         String ttl = m.work.title() == null ? "" : m.work.title().trim();
                         if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Ran: " : "") + cmd;
@@ -886,6 +891,10 @@ final class WorkUi {
                     }
                 }
             }
+            tools = tTools;
+            thoughts = tThoughts;
+            ranCount = tRan;
+            failCount = tFail;
             bad = "failed".equals(end);
             stopped = "stopped".equals(end);
             String took = known ? time(a, Math.max(1000, ms)) : "";
@@ -893,16 +902,45 @@ final class WorkUi {
             if (bad) h.append(took.isEmpty() ? "Failed" : "Failed " + took);
             else if (stopped) h.append(took.isEmpty() ? "Stopped" : "Stopped " + took);
             else h.append(took.isEmpty() ? "Worked" : "Worked " + took);
-            if (tools > 0) {
-                h.append(" · ").append(tools).append(tools == 1 ? " tool call" : " tool calls");
-            }
-            if (thoughts > 0) {
-                h.append(" · ").append(thoughts).append(thoughts == 1 ? " thought" : " thoughts");
-            }
+            if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool" : " tools");
             head = h.toString();
             many = "";
             preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
         }
+    }
+
+    /** Tiny crisp green-tick (terminal runs) + red-cross (failed tool/file calls) badge row — zero emojis. */
+    private static LinearLayout statChips(Context a, int ranCount, int failCount) {
+        LinearLayout row = row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        // Green tick + ran terminal count
+        LinearLayout okPill = row(a);
+        okPill.setGravity(Gravity.CENTER_VERTICAL);
+        okPill.setPaddingRelative(dp(a, 5), dp(a, 2), dp(a, 6), dp(a, 2));
+        okPill.setBackground(rounded(a, DARK ? 0x2610B981 : 0xFFE6FAF1, 8));
+        okPill.addView(icon(a, R.drawable.ms_check, 0xFF10B981, 12),
+                new LinearLayout.LayoutParams(dp(a, 12), dp(a, 12)));
+        TextView okTv = text(a, String.valueOf(ranCount), 11, DARK ? 0xFF6EE7B7 : 0xFF047857);
+        okTv.setTypeface(sans(a, 700));
+        okTv.setPaddingRelative(dp(a, 2), 0, 0, 0);
+        okPill.addView(okTv);
+        row.addView(okPill, wrap());
+
+        // Red cross + failed calls/files count
+        LinearLayout failPill = row(a);
+        failPill.setGravity(Gravity.CENTER_VERTICAL);
+        failPill.setPaddingRelative(dp(a, 5), dp(a, 2), dp(a, 6), dp(a, 2));
+        failPill.setBackground(rounded(a, DARK ? 0x26EF4444 : 0xFFFEECEC, 8));
+        failPill.addView(icon(a, R.drawable.ms_close, 0xFFEF4444, 12),
+                new LinearLayout.LayoutParams(dp(a, 12), dp(a, 12)));
+        TextView failTv = text(a, String.valueOf(failCount), 11, DARK ? 0xFFFCA5A5 : 0xFFB91C1C);
+        failTv.setTypeface(sans(a, 700));
+        failTv.setPaddingRelative(dp(a, 2), 0, 0, 0);
+        failPill.addView(failTv);
+        LinearLayout.LayoutParams fp = wrap();
+        fp.setMarginStart(dp(a, 5));
+        row.addView(failPill, fp);
+        return row;
     }
 
     static String repeat(Context c, Sessions.Msg first, int count) {
@@ -933,11 +971,18 @@ final class WorkUi {
         LinearLayout mid = column(a);
         mid.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
 
-        TextView headTv = text(a, summary.head, 14, TEXT);
+        LinearLayout headRow = row(a);
+        headRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView headTv = text(a, summary.head, 13, TEXT);
         headTv.setTypeface(sans(a, 600));
         headTv.setSingleLine(true);
         headTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mid.addView(headTv);
+        headRow.addView(headTv, wrap());
+        LinearLayout chips = statChips(a, summary.ranCount, summary.failCount);
+        LinearLayout.LayoutParams chp = wrap();
+        chp.setMarginStart(dp(a, 7));
+        headRow.addView(chips, chp);
+        mid.addView(headRow, full());
 
         if (!summary.preview.isEmpty()) {
             TextView prevTv = text(a, summary.preview, 12, MUTED);
@@ -961,22 +1006,22 @@ final class WorkUi {
     /** ZeroCode-style compact collapsible card shown WHILE the agent is still working. */
     static View working(Context a, List<Sessions.Msg> steps, Sessions.Session ses, boolean open, Runnable toggle) {
         int tools = 0;
-        int thoughts = 0;
-        int running = 0;
+        int ranCount = 0;
+        int failCount = 0;
         long ms = 0;
         String lastLine = "";
         for (Sessions.Msg m : steps) {
             if (m.ranMs > 0) ms += m.ranMs;
             if (m.thought != null) {
-                thoughts++;
                 if (lastLine.isEmpty()) {
                     String th = m.thought.replace('\n', ' ').trim();
                     if (!th.isEmpty()) lastLine = th;
                 }
             } else {
                 tools++;
-                if (WorkUi.live(ses, m)) running++;
                 if (m.work != null) {
+                    if (m.work.failed) failCount++;
+                    else if (m.work.kind == Work.RUN && !WorkUi.live(ses, m)) ranCount++;
                     String cmd = m.work.has("cmd") ? m.work.detail("cmd").replace('\n', ' ').trim() : "";
                     String ttl = m.work.title() == null ? "" : m.work.title().trim();
                     if (!cmd.isEmpty()) lastLine = (m.work.kind == Work.RUN ? "Running: " : "") + cmd;
@@ -987,9 +1032,7 @@ final class WorkUi {
         String took = ms > 0 ? time(a, Math.max(1000, ms)) : "";
         StringBuilder h = new StringBuilder();
         h.append(took.isEmpty() ? "Working" : "Working " + took);
-        if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool call" : " tool calls");
-        if (thoughts > 0) h.append(" · ").append(thoughts).append(thoughts == 1 ? " thought" : " thoughts");
-        if (running > 0) h.append(" · ").append(running).append(" running");
+        if (tools > 0) h.append(" · ").append(tools).append(tools == 1 ? " tool" : " tools");
         String head = h.toString();
         String preview = lastLine.length() > 88 ? lastLine.substring(0, 88) + "…" : lastLine;
 
@@ -1013,11 +1056,18 @@ final class WorkUi {
         LinearLayout mid = column(a);
         mid.setPaddingRelative(dp(a, 10), 0, dp(a, 8), 0);
 
-        TextView headTv = text(a, head, 14, TEXT);
+        LinearLayout headRow = row(a);
+        headRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView headTv = text(a, head, 13, TEXT);
         headTv.setTypeface(sans(a, 600));
         headTv.setSingleLine(true);
         headTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mid.addView(headTv);
+        headRow.addView(headTv, wrap());
+        LinearLayout chips = statChips(a, ranCount, failCount);
+        LinearLayout.LayoutParams chp = wrap();
+        chp.setMarginStart(dp(a, 7));
+        headRow.addView(chips, chp);
+        mid.addView(headRow, full());
 
         if (!preview.isEmpty()) {
             TextView prevTv = text(a, preview, 12, MUTED);

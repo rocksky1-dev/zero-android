@@ -462,10 +462,20 @@ final class ChatHub {
 
     /** While a message of the user's own is sent (main thread): see Auto. */
     private boolean userSend;
-    /** Tracks auto-"Continue your work" nudges per session so stalled OpenCode runs self-recover (max 2). */
+    /** Tracks auto-"System: Continue your work" nudges per session (resets on real user messages). */
     private final java.util.concurrent.ConcurrentHashMap<String, Integer> autoNudgeCounts = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final long AUTO_NUDGE_SILENCE_MS = 55_000L;
-    private static final int AUTO_NUDGE_MAX = 2;
+    private static final long AUTO_NUDGE_POST_TOOL_MS = 10_000L;
+    private static final long AUTO_NUDGE_POLL_MS = 2_000L;
+    private static final int AUTO_NUDGE_MAX = 15;
+
+    private boolean hasRunningWork(Sessions.Session ses) {
+        if (ses == null || ses.messages == null) return false;
+        for (int i = ses.messages.size() - 1; i >= Math.max(0, ses.messages.size() - 80); i--) {
+            Sessions.Msg m = ses.messages.get(i);
+            if (m != null && m.work != null && m.work.running) return true;
+        }
+        return false;
+    }
 
     /**
      * A message with files in the chat's Linux tools (see LinuxFiles): the chat shows them as chips, the agent gets
@@ -950,7 +960,9 @@ final class ChatHub {
         ses.interrupted = false;
         // the user writing in an archived chat brings it back (not a sub-agent's: its parent's chat lists it)
         if (!scheduled && !rule && !sendingOwn && ses.parent.isEmpty()) ses.archived = false;
-        sessions.add(ses, sendingOwn ? Bubble.Kind.NOTE : Bubble.Kind.USER, text, hasFiles ? new ArrayList<>(files) : null);
+        boolean isSystemNote = text != null && text.startsWith("System:");
+        if (userSend && !isSystemNote) autoNudgeCounts.put(ses.id, 0);
+        sessions.add(ses, (sendingOwn || isSystemNote) ? Bubble.Kind.NOTE : Bubble.Kind.USER, text, hasFiles ? new ArrayList<>(files) : null);
         if (!sendingOwn) ses.said++; // (a message that starts its agent's run: a helper's turn, see Helpers; not a note or a member's message)
         if (!scheduled && !rule && !sendingOwn) SpeechPause.sent(app);
         Sessions.Msg um = ses.messages.get(ses.messages.size() - 1);
@@ -1014,26 +1026,45 @@ final class ChatHub {
         }, giveUp);
         if (!onPhone && "opencode".equals(ses.backend)) {
             main.postDelayed(new Runnable() {
+                long toolIdleSince = 0L;
+                boolean sawWork = false;
+
                 @Override
                 public void run() {
-                    if (!ses.running || id != ses.runId) return;
-                    long quiet = SystemClock.elapsedRealtime() - ses.lastEventAt;
-                    if (quiet < AUTO_NUDGE_SILENCE_MS) {
-                        main.postDelayed(this, Math.max(10_000L, AUTO_NUDGE_SILENCE_MS - quiet));
+                    if (!ses.running || id != ses.runId || "stopped".equals(ses.outcome)) return;
+                    long now = SystemClock.elapsedRealtime();
+                    if (hasRunningWork(ses)) {
+                        // A terminal command or tool call is actively running — never interrupt it!
+                        sawWork = true;
+                        toolIdleSince = 0L;
+                        main.postDelayed(this, AUTO_NUDGE_POLL_MS);
+                        return;
+                    }
+                    if (toolIdleSince == 0L) {
+                        toolIdleSince = now;
+                        main.postDelayed(this, AUTO_NUDGE_POLL_MS);
+                        return;
+                    }
+                    long idleRef = Math.max(ses.lastEventAt, toolIdleSince);
+                    long quiet = now - idleRef;
+                    // After a finished terminal/tool call wait 10s; before any tool starts wait 25s
+                    long threshold = sawWork ? AUTO_NUDGE_POST_TOOL_MS : 25_000L;
+                    if (quiet < threshold) {
+                        main.postDelayed(this, AUTO_NUDGE_POLL_MS);
                         return;
                     }
                     int count = autoNudgeCounts.getOrDefault(ses.id, 0);
                     if (count >= AUTO_NUDGE_MAX) return;
                     autoNudgeCounts.put(ses.id, count + 1);
-                    ses.status = "Auto-continuing stalled OpenCode run…";
+                    ses.status = "System: Continue your work";
                     changed();
                     stop(ses);
                     main.postDelayed(() -> {
-                        if (ses.running) return;
-                        send(ses, "Continue your work", null, "Continue your work", false, false);
-                    }, 1500L);
+                        if (ses.running || "stopped".equals(ses.outcome)) return;
+                        send(ses, "System: Continue your work", null, "Continue your work", false, false);
+                    }, 1200L);
                 }
-            }, AUTO_NUDGE_SILENCE_MS);
+            }, AUTO_NUDGE_POLL_MS);
         }
     }
 

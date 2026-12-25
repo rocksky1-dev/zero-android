@@ -88,6 +88,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="app.zero.shivam" android:host="oauth" />
+                <data android:scheme="app.zero.shivam" android:pathPrefix="/oauth2redirect" />
+                <data android:scheme="com.googleusercontent.apps.467423766410-sel2kcgka8a5fd225g82qlmm88l7ao4u" android:pathPrefix="/oauth2redirect" />
             </intent-filter>
             <!-- long-press Buddy's icon: Talk, New chat, Bubble -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />

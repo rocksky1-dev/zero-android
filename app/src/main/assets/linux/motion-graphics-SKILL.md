@@ -1,66 +1,61 @@
 # Motion Graphics Studio — `SKILL.md`
 
-> Local Motion Graphics & Sound Design playbook for **Zero**.
-> Installed assets root: `/opt/zero-skills/motion-graphics/`
-> Cloned open-source repos root: `/opt/zero-skills/motion-graphics/repos/`
+> Cinematic Motion Graphics, **3D Videos**, **PixelFX VFX/Powers**, **Clean Voice + Smooth Ambience + SFX** & Video Editing for **Zero**.
+> Root: `/opt/zero-skills/motion-graphics/repos/` (never re-clone existing folders)
+
+## 1-Line Repo Map (Pick Right Tool From User Prompt)
+- **`hyperframes`** (`repos/hyperframes`) — HTML/CSS/GSAP→MP4 video engine with **`/hyperframes-registry` (~450 blocks: kinetic type, transitions, charts, maps, 3D & camera moves)** and `/media-use` audio/color mixing.
+- **`motion-design-skill`** (`repos/motion-design-skill`) — Official LottieFiles easing curves, choreography, overshoot & Disney's 12 motion principles.
+- **`lemo-opuscar`** (`repos/lemo-opuscar`) — **99 ready-to-use code film styles** (`styles/<style>/STYLE.md`) rendered via Canvas/WebGL with matching visual & sound direction.
+- **`pixelfx`** (`repos/pixelfx`) — **244 code-driven VFX & animation assets (zero images!)**: moves (12), fire (12), explosions (12), water (12), ice (10), magic, weather, UI, pickups, critters & **61 character-acted power effects** (wind-up, hitstop freeze frames, dual `color` + additive `light` glow buffers).
+- **`earshot`** (`repos/earshot`) — CPU-only procedural audio engine (**922 sounds / 252 film sound designs**) for plain-English **SFX AND continuous looping background ambience** (`earshot build`, 8 emotion axes, clean LUFS leveling).
+- **`CLI-Anything · Audacity`** (`repos/CLI-Anything/audacity/agent-harness`) — Voiceover cleanup, noise reduction, gentle EQ/compression, ducking & multi-track mixing.
+- **`CLI-Anything · Shotcut`** (`repos/CLI-Anything/shotcut/agent-harness`) — Multi-clip timeline editing, cuts, transitions, overlays, subtitles & final MP4 assembly.
+
+## Auto-Routing Table
+| Prompt asks for… | Use |
+| :--- | :--- |
+| Explainer, reel, kinetic typography, launch/product video | **`hyperframes`** + **`motion-design-skill`** + **`lemo-opuscar`** + **`earshot`** |
+| **3D video / 3D scene showcase** | **Blender/Three.js/WebGL detailed models** + **`hyperframes` 3D/camera blocks** + **`earshot` smooth ambience & SFX** |
+| **Powers, spells, fire, explosions, magic, impacts, pixel VFX** | **`pixelfx`** (pick exact IDs from catalog, render `color` + additive `light` + hitstop!) + **`earshot`** |
+| Voiceover cleanup, podcast polish, noise removal, loudness | **`CLI-Anything · Audacity`** |
+| Cutting/merging video clips, transitions, timeline edit | **`CLI-Anything · Shotcut`** |
 
 ---
 
-## Pre-Installed Repositories (Do NOT Re-Download If Already Present!)
+## Mandatory Audio-Visual Quality Standard (3D Videos, Reels & Explainers)
 
-Zero automatically downloads these 5 repositories into `/opt/zero-skills/motion-graphics/repos/` when the user taps **+** on **Motion Graphics**:
+Users hate flat visuals, robotic audio, and harsh/irritating music. ALWAYS hit **all 4 layers** cleanly:
 
-1. **HyperFrames:** `/opt/zero-skills/motion-graphics/repos/hyperframes`
-   - Repo: `https://github.com/heygen-com/hyperframes`
-2. **LottieFiles Motion Design Skill:** `/opt/zero-skills/motion-graphics/repos/motion-design-skill`
-   - Repo: `https://github.com/lottiefiles/motion-design-skill`
-3. **Lemo Opuscar:** `/opt/zero-skills/motion-graphics/repos/lemo-opuscar`
-   - Repo: `https://github.com/lemomo-ai/lemo-opuscar`
-   - *(Optional commercial-only alternative: `https://github.com/librosa/librosa`)*
-4. **PixelFX:** `/opt/zero-skills/motion-graphics/repos/pixelfx`
-   - Repo: `https://github.com/patch-gg/pixelfx`
-5. **Earshot:** `/opt/zero-skills/motion-graphics/repos/earshot`
-   - Repo: `https://github.com/Leonxlnx/earshot`
+### 1. Detailed Visuals & 3D Scenes
+- Never output empty flat boxes or rushed placeholder shapes — add layered geometry, proper lighting (key + fill + rim), contact shadows, depth/camera movement, and crisp high-contrast typography.
+- For **power / combat / magic / action scenes**, pull real effects from **`repos/pixelfx`** (dual-buffer `color` + additive `light` glow, `windup → hitstop freeze → recovery` timing) instead of faking weak circles.
+- Check `repos/lemo-opuscar/styles/` for cohesive art direction and `repos/hyperframes` registry blocks before coding from scratch.
 
-**Rule:** First check `ls -la /opt/zero-skills/motion-graphics/repos/`. Pull style references, templates, registry blocks, easing rules, sprites/effects, and SFX directly from these local folders without re-cloning! If a single repo folder is missing, clone only that missing repo (`git clone --depth 1 <url> /opt/zero-skills/motion-graphics/repos/<name>`).
+### 2. Clean, Natural Voiceover
+- **Never** speed up, pitch-warp, or chop words.
+- If the user provides `assets/voice.mp3`, keep its exact timing untouched (apply only gentle Audacity noise cleanup & high-pass/de-ess if noisy).
+- If generating TTS narration, use clear natural pacing with brief breathing pauses (`0.3–0.6s`) between key beats so visuals land smoothly.
+
+### 3. Smooth, Continuous, Low-Volume Background Sound (NON-IRRITATING!)
+- **Always** place a **continuous, smooth, mood-matched background bed** underneath the whole video (never dead awkward silence, and never loud jarring loops!):
+  - **Calm/tech/3D showcase:** soft warm pad, gentle ambient drone, subtle lo-fi pulse, or airy room tone.
+  - **Documentary/story:** delicate atmospheric texture / soft wind / minimal strings pad.
+  - **Action/energy:** smooth rhythmic bass pulse without piercing treble.
+- Use **`earshot`** (ambience loops seamlessly by default!) or generate a warm soft pad locally via Python/FFmpeg (low-pass filter around `3–5 kHz` so it never hurts ears).
+- **Mandatory Volume & Ducking Rule:**
+  - Keep background bed **low and cozy**: **`-22 dB` to `-18 dB` under voice** (sidechain duck gently when speaking, lift slightly +3 dB only during silent visual breaks).
+  - Add smooth **`1.5s` fade-in** at start and **`2.0s` fade-out** at end — zero abrupt clicks or pops.
+
+### 4. Crisp, Synced SFX (Subtle, Never Harsh)
+- Use **`earshot`** plain-English designs (e.g., soft `whoosh` on transitions, subtle `thump` when cards settle, `chime` on highlights, layered `earshot build` for power/impact beats).
+- Place SFX cleanly on visual moments (target `-14` to `-16 LUFS` peak balance, zero clipping, brief `0.2s` breath before the big payoff line).
 
 ---
 
-## 1. Engine & Environment Check
-- Verify Node.js (`node -v`), FFmpeg (`ffmpeg -version`), Python 3 (`python3 --version`), and local cloned repos under `/opt/zero-skills/motion-graphics/repos/`.
-- If Earshot Python CLI is requested and not yet in a venv:
+## Export Rule (Always Playable on Android)
+- Final MP4 **must** use universal encoding:
   ```bash
-  python3 -m venv .venv && .venv/bin/pip install "earshot @ git+https://github.com/Leonxlnx/earshot"
-  .venv/bin/earshot doctor
+  ffmpeg -y ... -c:v libx264 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k -ar 48000 out/final_motion.mp4
   ```
-- For HyperFrames / LottieFiles / Earshot Node skills, reference files directly from `/opt/zero-skills/motion-graphics/repos/` (or run `npx skills add <owner/repo>` if Node/npm is available and user wants global install).
-
----
-
-## 2. Voiceover to 4-Style Visual Picker
-When the user provides a voiceover (e.g. `assets/voice.mp3`):
-1. Listen to and transcribe `assets/voice.mp3` locally with exact word-level timestamps **without altering or speeding up the voiceover**.
-2. Using **HyperFrames**, **LottieFiles motion-design principles**, and **Lemo Opuscar** style references from `/opt/zero-skills/motion-graphics/repos/`, design 4 distinct visual style directions tailored to the voiceover:
-   - **STYLE 1: Swiss Editorial** — warm off-white paper canvas, crisp grid lines, bold grotesque type, single vermilion red accent.
-   - **STYLE 2: Dark Fintech Glass** — obsidian background, translucent glassmorphic UI cards, crisp white type, electric emerald data accents.
-   - **STYLE 3: Clean macOS / Apple Minimal** — soft light studio background, floating rounded UI pills, soft shadows, spring motion feel.
-   - **STYLE 4: High-Contrast Documentary** — monochrome tactile texture, bold kinetic markers, highlighter yellow callouts.
-3. Render 4 still preview frames of the strongest hook moment — one per style — into a single labeled **2×2 contact sheet** at `out/style_picker.png`.
-4. Show the style breakdown and **stop so the user can choose their favorite**.
-
----
-
-## 3. Storyboard Gate, Self-Check & Earshot Render
-Once the user chooses `[STYLE X]`:
-1. Save its exact colors, typography, spacing, and easing rules into `STYLE.md`.
-2. Create `STORYBOARD.md` mapping every spoken phrase in `assets/voice.mp3` to:
-   - A distinct **HyperFrames** registry block (`/hyperframes-registry` from `/opt/zero-skills/motion-graphics/repos/hyperframes`)
-   - **LottieFiles** easing/overshoot rules (from `/opt/zero-skills/motion-graphics/repos/motion-design-skill`)
-   - **1–2 subtle PixelFX accents** on key impact beats (from `/opt/zero-skills/motion-graphics/repos/pixelfx`)
-   - No two consecutive scenes sharing the same layout, zero cheap neon glows, crisp payoff on the final line.
-   - **Pause for the user's approval.**
-3. Once the user replies **`"APPROVED"`**:
-   - Build the HyperFrames project (`my-video`), extract key frames from every scene, inspect and automatically fix any clipping, overlapping text, or contrast issues.
-   - Offer live preview with `npx hyperframes preview` if Node is available.
-4. Score every scene cut, text entrance, data animation, and impact beat with **Earshot SFX** (keeping `assets/voice.mp3` 100% untouched, ducking SFX/music cleanly under the voice, with a brief silent beat before the final line), and render the final MP4 to `out/final_motion.mp4`.
-   - Always use `libx264 -pix_fmt yuv420p -movflags +faststart` for universal Android playback.
+- Before finishing: extract 3–4 key frames to verify no clipping/overlap/blank frames, verify audio isn't peaking (`ffmpeg -i out/final_motion.mp4 -af volumedetect -f null -`), and report the exact saved output path(s).

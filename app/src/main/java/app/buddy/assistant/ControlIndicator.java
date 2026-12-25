@@ -27,6 +27,7 @@ final class ControlIndicator {
     private final ZeroEdgeOverlay edgeOverlay;
     private boolean active;
     private long lastActivity;
+    private volatile String lastActionText = "";
 
     ControlIndicator(BuddyService svc) {
         this.svc = svc;
@@ -46,8 +47,7 @@ final class ControlIndicator {
     void onActivity() {
         lastActivity = SystemClock.elapsedRealtime();
         ChatHub hub = ChatHub.get(svc);
-        String liveStep = hub != null && hub.sessions.current != null && hub.sessions.current.status != null
-                ? hub.sessions.current.status : "Zero is working…";
+        String liveStep = currentStep(hub);
         if (active) {
             edgeOverlay.updateStep(liveStep);
             return;
@@ -77,14 +77,32 @@ final class ControlIndicator {
             if (((runEnded || movedOn) && idle > IDLE_BUDDY_MS) || (!buddyRunning && idle > IDLE_EXTERNAL_MS)) {
                 end();
             } else {
+                edgeOverlay.updateStep(currentStep(hub));
                 svc.mainHandler().postDelayed(this, TICK_MS);
             }
         }
     };
 
+    /** Updates the floating overlay pill immediately with the live tool action (e.g. "Tapping ..."). */
+    void updateAction(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        lastActionText = text.trim();
+        if (active) edgeOverlay.updateStep(lastActionText);
+    }
+
+    private String currentStep(ChatHub hub) {
+        if (lastActionText != null && !lastActionText.isEmpty()) return lastActionText;
+        if (hub != null && hub.sessions.current != null && hub.sessions.current.status != null
+                && !hub.sessions.current.status.trim().isEmpty()) {
+            return hub.sessions.current.status.trim();
+        }
+        return "Zero is working…";
+    }
+
     void end() {
         if (!active) return;
         active = false;
+        lastActionText = "";
         svc.mainHandler().removeCallbacks(tick);
         svc.autoPauser().stop();
         edgeOverlay.hide();

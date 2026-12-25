@@ -222,7 +222,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     /** The line's own refresh while the agent works: it says when the agent is waiting for its model's answer. */
     private final Runnable stripTick = this::tickStrip;
     /** The background browser's live card, while this chat has a tab there. */
-    private BrowserPanel browser;
+    private ZeroBrowserPreview browser;
     private BackgroundPanel backgroundPanel;
     private Button recheck;
     private boolean resumed;
@@ -456,12 +456,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
             paintWindow();
         });
 
-        browser = new BrowserPanel(this, ses.id, false);
-        browser.setVisibility(View.GONE);
-        LinearLayout.LayoutParams bwp = full();
-        bwp.leftMargin = bwp.rightMargin = dp(this, 12);
-        bwp.topMargin = dp(this, 8);
-        root.addView(browser, bwp);
+
 
         backgroundPanel = new BackgroundPanel(this, ses);
         LinearLayout.LayoutParams bgp = full();
@@ -556,6 +551,14 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         trayScroll.setVisibility(View.GONE);
         root.addView(trayScroll, full());
 
+        // Manus-style floating mini live browser preview pill docked cleanly above the composer
+        browser = new ZeroBrowserPreview(this, ses.id);
+        browser.setVisibility(View.GONE);
+        LinearLayout.LayoutParams bwp = full();
+        bwp.leftMargin = bwp.rightMargin = dp(this, 12);
+        bwp.bottomMargin = dp(this, 8);
+        root.addView(browser, bwp);
+
         // Frosted glass capsule composer: circular '+' button on left, stacked input + model chip in center,
         // purple Live circle + blue Mic/Send circle on right.
         pill = column(this);
@@ -569,6 +572,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         skillPillBar.setPaddingRelative(dp(this, 6), 0, dp(this, 6), dp(this, 4));
         skillPillBar.setVisibility(View.GONE);
         pill.addView(skillPillBar, full());
+        restoreActiveSkill();
 
         // a quoted message waits above the capsule row until sent or taken away
         quoting = new Ui.Quoting(this);
@@ -4734,7 +4738,7 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
         // page's own card stays, with its Continue)
         BuddyService svc = BuddyService.get();
         boolean paused = svc != null && svc.pausedForBrowser();
-        if (ses.running && !paused && browser != null) browser.setVisibility(View.GONE);
+        // Mini ZeroBrowserPreview stays visible while Zero is actively browsing
         // (and once it's done its card has the picture: a tap on it, then on the window, has Show on my screen)
         if ((ses.running || turns.pictured()) && backgroundPanel != null) backgroundPanel.setVisibility(View.GONE);
     }
@@ -4921,8 +4925,6 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
     public void onBrowserChanged() {
         if (browser == null) return;
         boolean on = Browser.available(this) && Browser.running() && Browser.hasTab(ses.id);
-        BuddyService svc = BuddyService.get();
-        if (ses.running && !(svc != null && svc.pausedForBrowser())) on = false; // (the window has its page then)
         browser.setVisibility(on ? View.VISIBLE : View.GONE);
         browser.setShown(on && resumed);
         if (on) browser.refresh();
@@ -5261,28 +5263,60 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
 
     // --------------------------------------------------------- attachments
 
+    private void restoreActiveSkill() {
+        if (ses == null || ses.id == null) return;
+        String savedId = getSharedPreferences("zero_chat_skills", MODE_PRIVATE)
+                .getString("skill_" + ses.id, null);
+        if (savedId == null || savedId.isEmpty()) return;
+        for (ZeroSkillPicker.SkillItem s : ZeroSkillPicker.CATALOG) {
+            if (savedId.equals(s.id)) {
+                setActiveSkill(s);
+                return;
+            }
+        }
+    }
+
     private void setActiveSkill(ZeroSkillPicker.SkillItem item) {
         activeSkill = item;
+        if (ses != null && ses.id != null) {
+            android.content.SharedPreferences.Editor ed = getSharedPreferences("zero_chat_skills", MODE_PRIVATE).edit();
+            if (item == null) ed.remove("skill_" + ses.id);
+            else ed.putString("skill_" + ses.id, item.id);
+            ed.apply();
+        }
         if (skillPillBar == null) return;
         skillPillBar.removeAllViews();
         if (item == null) {
             skillPillBar.setVisibility(View.GONE);
             return;
         }
+        int fg = item.fgColor;
+        if (fg == 0) {
+            if ("blender-3d".equals(item.id)) fg = DARK ? 0xFFFDBA74 : 0xFFC2410C;
+            else if ("image-creator".equals(item.id)) fg = DARK ? 0xFFF9A8D4 : 0xFFBE185D;
+            else if ("documentation".equals(item.id)) fg = DARK ? 0xFF6EE7B7 : 0xFF047857;
+            else if ("motion-graphics".equals(item.id)) fg = DARK ? 0xFFC4B5FD : 0xFF6D28D9;
+            else if ("ultimate-coder".equals(item.id)) fg = DARK ? 0xFF7DD3FC : 0xFF0369A1;
+            else fg = TEXT;
+        }
         LinearLayout sp = row(this);
         sp.setGravity(Gravity.CENTER_VERTICAL);
         sp.setPaddingRelative(dp(this, 8), dp(this, 4), dp(this, 6), dp(this, 4));
-        sp.setBackground(rounded(this, DARK ? item.bgDark : item.bgLight, 14));
-        sp.addView(icon(this, item.iconRes, item.fgColor, 15),
-                new LinearLayout.LayoutParams(dp(this, 15), dp(this, 15)));
-        TextView lbl = text(this, item.title, 12, item.fgColor);
-        lbl.setTypeface(sans(this, 600));
-        lbl.setPaddingRelative(dp(this, 6), 0, dp(this, 6), 0);
+        android.graphics.drawable.GradientDrawable spBg = rounded(this, DARK ? item.bgDark : item.bgLight, 14);
+        spBg.setStroke(Math.max(1, dp(this, 1)), Theme.withAlpha(fg, 0x33));
+        sp.setBackground(spBg);
+        ImageView spIcon = new ImageView(this);
+        spIcon.setImageResource(item.iconRes);
+        spIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        sp.addView(spIcon, new LinearLayout.LayoutParams(dp(this, 16), dp(this, 16)));
+        TextView lbl = text(this, item.title, 12, fg);
+        lbl.setTypeface(sans(this, 700));
+        lbl.setPaddingRelative(dp(this, 6), 0, dp(this, 4), 0);
         sp.addView(lbl);
-        TextView rm = text(this, "✕", 11, item.fgColor);
-        rm.setPaddingRelative(dp(this, 4), 0, dp(this, 4), 0);
+        ImageView rm = icon(this, R.drawable.ms_close, fg, 14);
+        rm.setPadding(dp(this, 2), dp(this, 2), dp(this, 2), dp(this, 2));
         rm.setOnClickListener(v -> setActiveSkill(null));
-        sp.addView(rm);
+        sp.addView(rm, new LinearLayout.LayoutParams(dp(this, 18), dp(this, 18)));
         skillPillBar.addView(sp, wrap());
         if ("blender-3d".equals(item.id)) {
             TextView pv = text(this, "Live 1:1", 11, DARK ? 0xFFFDBA74 : 0xFFC2410C);
@@ -5639,6 +5673,25 @@ public class ChatActivity extends Screen implements ChatHub.Listener, Browser.Li
                 break;
             }
             case NOTE: { // something that changed in the chat itself (its agent), not a step of a run
+                if (text != null && text.startsWith("System:")) {
+                    LinearLayout pill = row(this);
+                    pill.setGravity(Gravity.CENTER_VERTICAL);
+                    pill.setPaddingRelative(dp(this, 10), dp(this, 5), dp(this, 12), dp(this, 5));
+                    pill.setBackground(outlined(this, DARK ? 0x263B82F6 : 0xFFEFF6FF, 14, DARK ? 0x5560A5FA : 0xFFBFDBFE, 1));
+                    pill.addView(icon(this, R.drawable.ms_notifications, DARK ? 0xFF93C5FD : 0xFF2563EB, 14));
+                    TextView stv = text(this, text, 11, DARK ? 0xFFDBEAFE : 0xFF1E40AF);
+                    stv.setTypeface(sans(this, 600));
+                    stv.setPaddingRelative(dp(this, 6), 0, 0, 0);
+                    pill.addView(stv, wrap());
+                    LinearLayout wrapRow = row(this);
+                    wrapRow.setGravity(Gravity.CENTER);
+                    wrapRow.addView(pill, wrap());
+                    p.width = LinearLayout.LayoutParams.MATCH_PARENT;
+                    p.topMargin = dp(this, 6);
+                    p.bottomMargin = dp(this, 4);
+                    v = wrapRow;
+                    break;
+                }
                 TextView tv = text(this, text, 12, MUTED);
                 tv.setGravity(Gravity.CENTER);
                 p.width = LinearLayout.LayoutParams.MATCH_PARENT;

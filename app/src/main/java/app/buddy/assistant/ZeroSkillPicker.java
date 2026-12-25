@@ -106,30 +106,61 @@ final class ZeroSkillPicker {
         }
     }
 
+    private static final String CLI_ANYTHING_URL = "https://github.com/HKUDS/CLI-Anything.git";
+
     private static final RepoSpec[] MOTION_GRAPHICS_REPOS = new RepoSpec[]{
             new RepoSpec("hyperframes", "https://github.com/heygen-com/hyperframes.git"),
             new RepoSpec("motion-design-skill", "https://github.com/lottiefiles/motion-design-skill.git"),
             new RepoSpec("lemo-opuscar", "https://github.com/lemomo-ai/lemo-opuscar.git"),
             new RepoSpec("pixelfx", "https://github.com/patch-gg/pixelfx.git"),
             new RepoSpec("earshot", "https://github.com/Leonxlnx/earshot.git"),
+            new RepoSpec("CLI-Anything", CLI_ANYTHING_URL),
     };
 
     private static final RepoSpec[] ULTIMATE_CODER_REPOS = new RepoSpec[]{
             new RepoSpec("android-skills", "https://github.com/android/skills.git"),
             new RepoSpec("ui-ux-pro-max-skill", "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git"),
             new RepoSpec("awesome-gamedev-agent-skills", "https://github.com/gamedev-skills/awesome-gamedev-agent-skills.git"),
+            new RepoSpec("CLI-Anything", CLI_ANYTHING_URL),
     };
 
     private static final RepoSpec[] BLENDER_3D_REPOS = new RepoSpec[]{
-            new RepoSpec("CLI-Anything", "https://github.com/HKUDS/CLI-Anything.git"),
+            new RepoSpec("CLI-Anything", CLI_ANYTHING_URL),
+    };
+
+    private static final RepoSpec[] IMAGE_CREATOR_REPOS = new RepoSpec[]{
+            new RepoSpec("logo-design-skill", "https://github.com/kaankiziltug/logo-design-skill.git"),
+            new RepoSpec("CLI-Anything", CLI_ANYTHING_URL),
+    };
+
+    private static final RepoSpec[] DOCUMENTATION_REPOS = new RepoSpec[]{
+            new RepoSpec("CLI-Anything", CLI_ANYTHING_URL),
     };
 
     static final List<SkillItem> CATALOG = new ArrayList<>();
     static {
         CATALOG.add(new SkillItem(
+                "image-creator",
+                "Image Creator",
+                "Logo Design, GIMP, Inkscape & Mermaid",
+                R.drawable.ic_skill_image,
+                0xFFFCE7F3, 0x33EC4899, 0x00000000,
+                "linux/image-creator-SKILL.md",
+                IMAGE_CREATOR_REPOS
+        ));
+        CATALOG.add(new SkillItem(
+                "documentation",
+                "Documentation",
+                "LibreOffice, Draw.io & Mermaid (CLI-Anything)",
+                R.drawable.ic_skill_docs,
+                0xFFD1FAE5, 0x3310B981, 0x00000000,
+                "linux/documentation-SKILL.md",
+                DOCUMENTATION_REPOS
+        ));
+        CATALOG.add(new SkillItem(
                 "motion-graphics",
                 "Motion Graphics",
-                "HyperFrames, LottieFiles, Opuscar, PixelFX & Earshot",
+                "HyperFrames, LottieFiles, Opuscar, PixelFX, Earshot, Audacity & Shotcut",
                 R.drawable.ic_skill_motion,
                 0xFFEDE9FE, 0x337C5CFC, 0x00000000,
                 "linux/motion-graphics-SKILL.md",
@@ -138,7 +169,7 @@ final class ZeroSkillPicker {
         CATALOG.add(new SkillItem(
                 "ultimate-coder",
                 "Ultimate Coder",
-                "Android, UI/UX Pro Max & GameDev skills",
+                "Android, UI/UX Pro Max, GameDev & Godot",
                 R.drawable.ic_skill_coder,
                 0xFFE0F2FE, 0x330284C7, 0x00000000,
                 "linux/ultimate-coder-SKILL.md",
@@ -441,8 +472,25 @@ final class ZeroSkillPicker {
                         "Downloading " + (i + 1) + "/" + total + " · " + repo.folder,
                         repo.url);
                 String linuxTarget = "/opt/zero-skills/" + item.id + "/repos/" + repo.folder;
-                String cmd = "rm -rf '" + linuxTarget + "' && git clone --depth 1 --single-branch '"
-                        + repo.url + "' '" + linuxTarget + "' 2>&1";
+                String existingShared = "";
+                if ("CLI-Anything".equals(repo.folder)) {
+                    File skillsRoot = new File(Linux.root(app), "opt/zero-skills");
+                    File[] siblings = skillsRoot.listFiles();
+                    if (siblings != null) {
+                        for (File sib : siblings) {
+                            if (sib.getName().equals(item.id)) continue;
+                            File cand = new File(new File(sib, "repos"), "CLI-Anything");
+                            if (cand.isDirectory() && cand.list() != null && cand.list().length > 0) {
+                                existingShared = "/opt/zero-skills/" + sib.getName() + "/repos/CLI-Anything";
+                                break;
+                            }
+                        }
+                    }
+                }
+                String cmd = existingShared.isEmpty()
+                        ? "rm -rf '" + linuxTarget + "' && git clone --depth 1 --single-branch '"
+                        + repo.url + "' '" + linuxTarget + "' 2>&1"
+                        : "rm -rf '" + linuxTarget + "' && ln -sfn '" + existingShared + "' '" + linuxTarget + "' 2>&1";
                 String out = execSafe(app, cmd, 180);
                 if (target.isDirectory() && target.list() != null && target.list().length > 0) {
                     okCount++;
@@ -501,46 +549,66 @@ final class ZeroSkillPicker {
         return one.length() > 90 ? one.substring(0, 89) + "…" : one;
     }
 
-    /** Formats the strict skill instruction prepended to a user prompt when a skill pill is active. */
+    /** Formats the crisp 1-line repo routing guide prepended to a user prompt when a skill pill is active. */
     static String wrapPrompt(SkillItem item, String userText) {
         if (item == null) return userText;
         String base = "/opt/zero-skills/" + item.id;
         String path = base + "/SKILL.md";
+        if ("image-creator".equals(item.id)) {
+            return "[ACTIVE SKILL: Image Creator]\n"
+                    + "Read " + path + " first. Cached in " + base + "/repos/ (do NOT re-clone):\n"
+                    + "- logo-design-skill: SVG brand logos/app icons (1,400+ refs + 16px/mono/squint test sheets).\n"
+                    + "- CLI-Anything/gimp: photo edits, retouch, thumbnails, posters & BG removal.\n"
+                    + "- CLI-Anything/inkscape: crisp vector art, stickers, badges & SVG->PNG export.\n"
+                    + "- CLI-Anything/mermaid: flowcharts, architecture, sequence & ER diagrams.\n"
+                    + "Auto-pick the best tool, verify exported dimensions, and report exact saved file paths.\n\n"
+                    + userText;
+        }
+        if ("documentation".equals(item.id)) {
+            return "[ACTIVE SKILL: Documentation]\n"
+                    + "Read " + path + " first. Cached in " + base + "/repos/CLI-Anything (do NOT re-clone):\n"
+                    + "- libreoffice: Writer (.docx/.pdf), Calc (.xlsx) & Impress (.pptx) decks.\n"
+                    + "- drawio: editable architecture, UML, network & wireframe diagrams.\n"
+                    + "- mermaid: fast flowcharts, ERDs, sequence & Gantt charts.\n"
+                    + "Export mobile-friendly PDF/PNG previews alongside editable sources and report exact paths.\n\n"
+                    + userText;
+        }
         if ("motion-graphics".equals(item.id)) {
             return "[ACTIVE SKILL: Motion Graphics Studio]\n"
-                    + "Strictly read and follow " + path + " before answering. "
-                    + "All 5 open-source repositories are pre-cloned in " + base + "/repos/ "
-                    + "(hyperframes, motion-design-skill, lemo-opuscar, pixelfx, earshot). "
-                    + "Pull templates, style references, registry blocks, easing rules, and SFX assets directly from those folders — "
-                    + "do NOT re-download repos that already exist there.\n\n"
+                    + "Read " + path + " first. Cached in " + base + "/repos/ (do NOT re-clone):\n"
+                    + "- hyperframes: HTML/CSS/GSAP->MP4 engine (~450 registry blocks: titles, transitions, charts, 3D & camera moves).\n"
+                    + "- motion-design-skill: LottieFiles easing, overshoot & choreography.\n"
+                    + "- lemo-opuscar: 99 code film styles (Canvas/WebGL direction & style guides).\n"
+                    + "- pixelfx: 244 code VFX assets (fire, explosions, water, ice, magic, moves, 61 character-acted powers + glow/hitstop).\n"
+                    + "- earshot: 922 procedural SFX & seamless looping background ambience (plain-English audio synthesis).\n"
+                    + "- CLI-Anything/audacity: voice cleanup, noise removal & gentle EQ.\n"
+                    + "- CLI-Anything/shotcut: multi-clip video cuts, transitions & final timeline export.\n"
+                    + "QUALITY BAR: Detailed 3D/visual scenes (real pixelfx assets for power/action), clean untouched natural voiceover, "
+                    + "CONTINUOUS smooth low-volume mood-matched background ambience (-22 to -18 dB under voice, low-pass soft, 1.5-2s fade-in/out so it never irritates ears), "
+                    + "plus subtle synced earshot SFX. Render Android-safe H.264 (yuv420p, +faststart, AAC 48kHz).\n\n"
                     + userText;
         }
         if ("ultimate-coder".equals(item.id)) {
             return "[ACTIVE SKILL: Ultimate Coder]\n"
-                    + "Strictly read and follow " + path + " before answering. "
-                    + "All 3 open-source skill repositories are pre-cloned in " + base + "/repos/ "
-                    + "(android-skills, ui-ux-pro-max-skill, awesome-gamedev-agent-skills). "
-                    + "Automatically pick and read the matching skill docs, templates, design rules, and assets "
-                    + "from those folders for Android apps, websites, or games — "
-                    + "do NOT re-download repos that already exist there. "
-                    + "For Android apps, ALWAYS design and set a custom app logo/launcher icon yourself "
-                    + "(adaptive ic_launcher/ic_launcher_round XML + PNG fallbacks wired in AndroidManifest.xml — never default template icon).\n\n"
+                    + "Read " + path + " first. Cached in " + base + "/repos/ (do NOT re-clone):\n"
+                    + "- android-skills: Kotlin/Java, Compose, Material 3, Gradle & Play-ready APKs.\n"
+                    + "- ui-ux-pro-max-skill: design systems, palettes, typography, 34 landing patterns & UI anti-pattern checks.\n"
+                    + "- awesome-gamedev-agent-skills: 82 game dev skills across 12 engines + router & Game Loop.\n"
+                    + "- CLI-Anything/godot: Godot project.godot, .tscn scenes, GDScript & headless checks.\n"
+                    + "For Android apps, ALWAYS design and set a custom launcher logo (adaptive XML + PNG fallbacks, never default template icon).\n\n"
                     + userText;
         }
         if ("blender-3d".equals(item.id)) {
             return "[ACTIVE SKILL: Blender (3D) · CLI-Anything]\n"
-                    + "Strictly read and follow " + path + " before answering. "
-                    + "HKUDS/CLI-Anything is pre-cloned in " + base + "/repos/CLI-Anything — "
-                    + "do NOT re-clone it. Use its Blender harness (and install/check headless blender in Linux terminal if needed). "
-                    + "CRITICAL LIVE PREVIEW: At every build stage, write status to /tmp/zero-blender-preview/status.txt, "
-                    + "copy previous hero.png to prev_hero.png, and atomically write a 1:1 (768x768) preview PNG to "
-                    + "/tmp/zero-blender-preview/hero.png (plus optional workbench.png) so Zero's 1:1 Live Preview Monitor updates live. "
-                    + "Save the final .blend and .glb/.obj model files and report their exact paths.\n\n"
+                    + "Read " + path + " first. Cached in " + base + "/repos/CLI-Anything (do NOT re-clone).\n"
+                    + "- CLI-Anything/blender: detailed multi-part 3D modeling, PBR materials, 3-point lighting, animation & GLB export.\n"
+                    + "For 3D videos, add smooth camera easing + continuous low-volume ambient sound (-22 to -18 dB, 1.5-2s fades) + subtle SFX.\n"
+                    + "LIVE PREVIEW: At every stage, write /tmp/zero-blender-preview/status.txt, copy previous hero.png to prev_hero.png, "
+                    + "atomically write 1:1 (768x768) hero.png (via hero_tmp.png), and export live /tmp/zero-blender-preview/model.glb (via model_tmp.glb).\n\n"
                     + userText;
         }
         return "[ACTIVE SKILL: " + item.title + "]\n"
-                + "Strictly follow the \"" + item.title + "\" skill (" + item.subtitle + "). "
-                + "If " + path + " exists in Linux, read and follow it carefully before producing the result.\n\n"
+                + "Strictly follow " + path + " (" + item.subtitle + ") before producing the result.\n\n"
                 + userText;
     }
 }
