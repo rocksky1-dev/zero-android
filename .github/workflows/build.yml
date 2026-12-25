@@ -66,16 +66,25 @@ jobs:
             echo "BUDDY_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
             echo "BUDDY_KEY_ALIAS=zero" >> "$GITHUB_ENV"
             echo "HAS_OFFICIAL_KEYSTORE=false" >> "$GITHUB_ENV"
-            echo "::warning title=Temporary signing key::ZERO_KEYSTORE_BASE64 secret is not set. Android will show package conflict when updating over a previous build. Add ZERO_KEYSTORE_BASE64, ZERO_KEYSTORE_PASSWORD, and ZERO_KEY_ALIAS in Settings -> Secrets -> Actions to enable seamless updates."
-            echo "Generated temporary signing keystore (updates require persistent ZERO_KEYSTORE_BASE64 secret)."
+            echo "::warning title=Temporary signing key::ZERO_KEYSTORE_BASE64 secret is not set. Add ZERO_KEYSTORE_BASE64, ZERO_KEYSTORE_PASSWORD, and ZERO_KEY_ALIAS in Settings -> Secrets -> Actions so in-app updates & .zdelta patches install seamlessly."
+            echo "Generated temporary signing keystore."
           fi
 
-      - name: Auto-increment build versionCode
+      - name: Auto-increment version & patch number
         run: |
+          BASE_VER=$(grep -oE 'VERSION = "[^"]+"' app/src/main/java/app/buddy/assistant/BuildInfo.java | cut -d'"' -f2)
+          MAJOR_MINOR=$(echo "$BASE_VER" | cut -d'.' -f1-2)
           NEW_CODE=$((561 + GITHUB_RUN_NUMBER))
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            NEW_VER="${GITHUB_REF_NAME#v}"
+          else
+            NEW_VER="${MAJOR_MINOR}.${GITHUB_RUN_NUMBER}"
+          fi
+          sed -i "s/VERSION = \"[^\"]*\"/VERSION = \"$NEW_VER\"/" app/src/main/java/app/buddy/assistant/BuildInfo.java
           sed -i "s/VERSION_CODE = [0-9]*/VERSION_CODE = $NEW_CODE/" app/src/main/java/app/buddy/assistant/BuildInfo.java
+          echo "ZERO_VERSION=$NEW_VER" >> "$GITHUB_ENV"
           echo "ZERO_BUILD_CODE=$NEW_CODE" >> "$GITHUB_ENV"
-          echo "Set BuildInfo.VERSION_CODE=$NEW_CODE"
+          echo "Set BuildInfo.VERSION=$NEW_VER, VERSION_CODE=$NEW_CODE"
 
       - name: Build the Zero Engine
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" tools/engine_for_gradle.sh
@@ -83,43 +92,84 @@ jobs:
       - name: Build signed Zero release APK
         run: ./gradlew --no-daemon assembleGithubRelease
 
-      - name: Verify APK signature & collect artifacts
+      - name: Verify APK signature & collect single APK
         run: |
+          rm -rf dist
           mkdir -p dist
           apk=$(find app/build/outputs/apk/github/release -name '*.apk' | head -1)
           test -n "$apk"
           BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
-          cp "$apk" dist/Zero.apk
-          cp "$apk" "dist/zero-${GITHUB_REF_NAME//\//-}.apk"
+          OUT="dist/Zero ${ZERO_VERSION}.apk"
+          cp "$apk" "$OUT"
           ls -lh dist
-          unzip -l dist/Zero.apk | grep -q libbuddyengine.so
-          unzip -l dist/Zero.apk | grep -q "assets/linux/buddy-run"
+          unzip -l "$OUT" | grep -q libbuddyengine.so
+          unzip -l "$OUT" | grep -q "assets/linux/buddy-run"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: zero-apk
-          path: dist/*.apk
-
-      # Auto-publish GitHub Release on BOTH pushes to main ("latest") AND version tags ("v*")
-      - name: Publish GitHub release
+      # Build Play Store-style .zdelta smart patch against the previous latest release APK
+      - name: Build .zdelta smart update patch
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            TAG="$GITHUB_REF_NAME"
-            TITLE="Zero $TAG"
+          PREV_DIR="$RUNNER_TEMP/prev_release"
+          rm -rf "$PREV_DIR" && mkdir -p "$PREV_DIR"
+          if gh release download --pattern "*.apk" --dir "$PREV_DIR" >/dev/null 2>&1; then
+            PREV_APK=$(find "$PREV_DIR" -name '*.apk' | head -1)
+            if [ -n "$PREV_APK" ] && [ -f "$PREV_APK" ]; then
+              BASE_SHA=$(sha256sum "$PREV_APK" | awk '{print $1}')
+              DELTA="dist/Zero ${ZERO_VERSION}.zdelta"
+              python3 tools/make_zdelta.py "$PREV_APK" "dist/Zero ${ZERO_VERSION}.apk" "$DELTA"
+              python3 tools/make_zdelta.py --verify "$PREV_APK" "$DELTA" "$RUNNER_TEMP/rebuilt.apk"
+              rm -f "$RUNNER_TEMP/rebuilt.apk"
+              DELTA_BYTES=$(stat -c%s "$DELTA")
+              APK_BYTES=$(stat -c%s "dist/Zero ${ZERO_VERSION}.apk")
+              # Keep .zdelta only when strictly smaller than full APK
+              if [ "$DELTA_BYTES" -lt "$APK_BYTES" ]; then
+                echo "ZERO_BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+                echo "ZERO_DELTA_FILE=$DELTA" >> "$GITHUB_ENV"
+                echo "ZERO_DELTA_BYTES=$DELTA_BYTES" >> "$GITHUB_ENV"
+              else
+                rm -f "$DELTA"
+                echo "Delta was not smaller than full APK; skipping."
+              fi
+            fi
           else
-            TAG="latest"
-            TITLE="Zero Latest Build"
+            echo "No previous release APK found; first release ships full APK only."
           fi
-          NOTES="Build ${ZERO_BUILD_CODE} (commit \`${GITHUB_SHA::7}\`). Download **Zero.apk** to install or update.\n<!-- ZERO_CODE:${ZERO_BUILD_CODE} ZERO_SHA:${GITHUB_SHA::7} -->"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zero-apk
+          path: dist/*
+
+      # Always create a NEW GitHub Release per version/patch build (never overwrite one shared release)
+      - name: Publish new GitHub release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${ZERO_VERSION}"
+          TITLE="Zero ${ZERO_VERSION}"
+          ASSET="dist/Zero ${ZERO_VERSION}.apk"
+          ASSETS=("$ASSET")
+          DELTA_LINE=""
+          DELTA_META=""
+          if [ -n "${ZERO_DELTA_FILE:-}" ] && [ -f "${ZERO_DELTA_FILE:-}" ]; then
+            ASSETS+=("$ZERO_DELTA_FILE")
+            DELTA_MB=$(awk "BEGIN {printf "%.1f", ${ZERO_DELTA_BYTES}/1048576}")
+            DELTA_LINE="\n- Smart update: **Zero ${ZERO_VERSION}.zdelta** (${DELTA_MB} MB)"
+            DELTA_META=" ZERO_BASE_SHA:${ZERO_BASE_SHA} ZERO_DELTA_BYTES:${ZERO_DELTA_BYTES}"
+          fi
+          COMMIT_MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "New Zero build")
+          NOTES=$(printf "### Zero %s\n- %s\n- Build code: %s (\`%s\`)\n- Full APK: **Zero %s.apk**%b\n<!-- ZERO_CODE:%s ZERO_VER:%s ZERO_SHA:%s%s -->" \
+            "$ZERO_VERSION" "$COMMIT_MSG" "$ZERO_BUILD_CODE" "${GITHUB_SHA::7}" "$ZERO_VERSION" "$DELTA_LINE" \
+            "$ZERO_BUILD_CODE" "$ZERO_VERSION" "${GITHUB_SHA::7}" "$DELTA_META")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Zero.apk "dist/zero-${GITHUB_REF_NAME//\//-}.apk" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "$TITLE" --latest --notes "$NOTES"
           else
-            gh release create "$TAG" dist/Zero.apk "dist/zero-${GITHUB_REF_NAME//\//-}.apk" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "$TITLE" \
               --latest \
               --notes "$NOTES"

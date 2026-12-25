@@ -91,17 +91,16 @@ final class ZeroEdgeOverlay {
     private void removeSafely(View v, boolean isGlow) {
         if (v == null) return;
         try {
-            v.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            v.animate().cancel();
+            v.animate().alpha(0f).setDuration(160).withEndAction(() -> {
                 try {
-                    if (v.isAttachedToWindow()) wm.removeViewImmediate(v);
-                } catch (Exception ignored) {
-                }
+                    if (wm != null && v.isAttachedToWindow()) wm.removeViewImmediate(v);
+                } catch (Throwable ignored) {}
             }).start();
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             try {
-                wm.removeViewImmediate(v);
-            } catch (Exception ignored2) {
-            }
+                if (wm != null && v.isAttachedToWindow()) wm.removeViewImmediate(v);
+            } catch (Throwable ignored2) {}
         }
     }
 
@@ -116,7 +115,6 @@ final class ZeroEdgeOverlay {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             wm.addView(glowView, lp);
@@ -208,7 +206,8 @@ final class ZeroEdgeOverlay {
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
             lp.y = Ui.dp(svc, 24);
@@ -222,7 +221,7 @@ final class ZeroEdgeOverlay {
                     .setDuration(280)
                     .setInterpolator(new DecelerateInterpolator(2.0f))
                     .start();
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             pillWrap = null;
         }
     }

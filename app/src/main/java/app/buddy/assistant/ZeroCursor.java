@@ -1,5 +1,7 @@
 package app.buddy.assistant;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -19,18 +21,12 @@ import android.widget.ImageView;
 import java.util.List;
 
 /**
- * Smooth 60fps human-like AI cursor overlay using the user's glossy blue-purple zero_cursor.png.
- * - Glides smoothly along curved ease-out paths with subtle motion-blur ghost trail
- * - Plays a tactile click ripple & scale bounce on taps
- * - Tracks swipes/scrolls smoothly across the screen
- * - Auto-fades away after 1.8s idle so it never clutters the user's screen
- *
- * Crash-proofed for all Android OEM ROMs:
- * - Never attaches to a dead/unbound AccessibilityService
- * - Drops FLAG_LAYOUT_NO_LIMITS to avoid OEM SurfaceFlinger / WindowManager crashes
- * - Synchronous detach on main thread during onDestroy/onUnbind (zero window-token leaks)
- * - Generation counter cancels stale fade-out end actions cleanly
- * - Sanitizes all coordinates (no NaN/Infinity/negative bounds)
+ * Smooth 60fps human-like AI cursor overlay using the glossy zero_cursor.png.
+ * - Glides along subtle quadratic Bezier ease-out paths with real exponentially smoothed trail
+ * - Guaranteed click ripple (double-ring + soft fill) and tactile scale bounce on every tap
+ * - Smoothly tracks swipes and scrolls along the exact gesture path
+ * - Auto-fades cleanly after idle so it never clutters the user's screen
+ * - Fully crash-proofed across Android OEM ROMs (no dead window tokens, no NaN/negative bounds)
  */
 final class ZeroCursor {
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -44,6 +40,8 @@ final class ZeroCursor {
     private static RippleView ripple;
     private static ValueAnimator moveAnim;
     private static float curX = -1, curY = -1;
+    private static float t1X = -1, t1Y = -1;
+    private static float t2X = -1, t2Y = -1;
     private static int sizePx;
     private static boolean attached;
     private static BuddyService lastSvc;
@@ -55,7 +53,7 @@ final class ZeroCursor {
         try {
             if (root != null && attached) {
                 root.animate().cancel();
-                root.animate().alpha(0f).setDuration(260).withEndAction(() -> {
+                root.animate().alpha(0f).setDuration(240).withEndAction(() -> {
                     try {
                         if (gen == animGen && root != null) {
                             root.setVisibility(View.GONE);
@@ -84,19 +82,13 @@ final class ZeroCursor {
                 moveAnim.cancel();
                 moveAnim = null;
             }
-            if (ripple != null) {
-                ripple.cancel();
-            }
-            if (cursor != null) {
-                cursor.animate().cancel();
-            }
+            if (ripple != null) ripple.cancel();
+            if (cursor != null) cursor.animate().cancel();
             if (root != null) {
                 root.animate().cancel();
                 if (wm != null) {
                     try {
-                        if (root.isAttachedToWindow()) {
-                            wm.removeViewImmediate(root);
-                        }
+                        if (root.isAttachedToWindow()) wm.removeViewImmediate(root);
                     } catch (Throwable ignored) {}
                 }
             }
@@ -110,8 +102,7 @@ final class ZeroCursor {
         lastSvc = null;
         attached = false;
         attachFailures = 0;
-        curX = -1;
-        curY = -1;
+        curX = curY = t1X = t1Y = t2X = t2Y = -1;
     }
 
     private static boolean isServiceAlive(BuddyService svc) {
@@ -121,10 +112,8 @@ final class ZeroCursor {
     private static void ensure(BuddyService svc) {
         if (!isServiceAlive(svc)) return;
         if (attached && root != null && lastSvc == svc && root.isAttachedToWindow()) return;
-        if (lastSvc != svc) {
-            attachFailures = 0;
-        }
-        if (attachFailures >= 2) return;
+        if (lastSvc != svc) attachFailures = 0;
+        if (attachFailures >= 3) return;
 
         if (root != null && wm != null) {
             try {
@@ -144,7 +133,7 @@ final class ZeroCursor {
             float d = dm.density;
             int w = Math.max(1, dm.widthPixels);
             int h = Math.max(1, dm.heightPixels);
-            sizePx = Math.max(24, Math.round(32 * d));
+            sizePx = Math.max(26, Math.round(34 * d));
 
             FrameLayout newRoot = new FrameLayout(svc);
             newRoot.setAlpha(0f);
@@ -157,7 +146,7 @@ final class ZeroCursor {
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
             ImageView newTrail2 = makeCursorImg(svc, 0.16f);
-            ImageView newTrail1 = makeCursorImg(svc, 0.30f);
+            ImageView newTrail1 = makeCursorImg(svc, 0.32f);
             ImageView newCursor = makeCursorImg(svc, 1.0f);
 
             newRoot.addView(newTrail2, new FrameLayout.LayoutParams(sizePx, sizePx));
@@ -171,7 +160,8 @@ final class ZeroCursor {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             wlp.gravity = Gravity.TOP | Gravity.START;
             newWm.addView(newRoot, wlp);
@@ -257,21 +247,38 @@ final class ZeroCursor {
                 cursor.setScaleX(1f);
                 cursor.setScaleY(1f);
                 root.setVisibility(View.VISIBLE);
-                root.animate().alpha(1f).setDuration(140).start();
+                root.animate().alpha(1f).setDuration(120).start();
 
                 if (curX < 0 || curY < 0 || curX > maxX || curY > maxY) {
-                    curX = clamp(fx - 80f, 0f, maxX);
-                    curY = clamp(fy + 120f, 0f, maxY);
-                    place(curX, curY, curX, curY, curX, curY);
+                    curX = clamp(fx - 72f, 0f, maxX);
+                    curY = clamp(fy + 110f, 0f, maxY);
+                    t1X = t2X = curX;
+                    t1Y = t2Y = curY;
+                    place(curX, curY, t1X, t1Y, t2X, t2Y);
                 }
 
-                if (moveAnim != null) moveAnim.cancel();
+                if (moveAnim != null) {
+                    moveAnim.cancel();
+                    moveAnim = null;
+                }
                 final float sx = curX, sy = curY;
                 final float tx = isTap ? fx : sxIn;
                 final float ty = isTap ? fy : syIn;
-                final long glideMs = isTap ? 220L : Math.max(220L, Math.min(520L, durationMs));
+
+                // Subtle human-like quadratic Bezier arc control point for tap glides
+                float dx = fx - sx, dy = fy - sy;
+                float dist = (float) Math.hypot(dx, dy);
+                float arc = Math.min(48f, dist * 0.16f);
+                final float cx = (sx + fx) * 0.5f + (dist > 1f ? (-dy / dist) * arc : 0f);
+                final float cy = (sy + fy) * 0.5f + (dist > 1f ? (dx / dist) * arc : 0f);
+
+                final long glideMs = isTap
+                        ? Math.max(120L, Math.min(200L, Math.round(110f + dist * 0.08f)))
+                        : Math.max(220L, Math.min(540L, durationMs));
 
                 final boolean[] clicked = {false};
+                final boolean[] cancelled = {false};
+
                 moveAnim = ValueAnimator.ofFloat(0f, 1f);
                 moveAnim.setDuration(glideMs);
                 moveAnim.setInterpolator(EASE);
@@ -281,27 +288,45 @@ final class ZeroCursor {
                         float p = (float) a.getAnimatedValue();
                         float nx, ny;
                         if (isTap) {
-                            nx = lerp(sx, fx, p);
-                            ny = lerp(sy, fy, p);
-                        } else if (p < 0.35f) {
-                            float q = p / 0.35f;
+                            float inv = 1f - p;
+                            nx = inv * inv * sx + 2f * inv * p * cx + p * p * fx;
+                            ny = inv * inv * sy + 2f * inv * p * cy + p * p * fy;
+                        } else if (p < 0.30f) {
+                            float q = p / 0.30f;
                             nx = lerp(sx, tx, q);
                             ny = lerp(sy, ty, q);
                         } else {
-                            float q = (p - 0.35f) / 0.65f;
+                            float q = (p - 0.30f) / 0.70f;
                             nx = lerp(tx, fx, q);
                             ny = lerp(ty, fy, q);
                         }
-                        float t1x = lerp(curX, nx, 0.45f), t1y = lerp(curY, ny, 0.45f);
-                        float t2x = lerp(curX, nx, 0.20f), t2y = lerp(curY, ny, 0.20f);
-                        place(nx, ny, t1x, t1y, t2x, t2y);
+                        // Real exponentially smoothed ghost trail
+                        t1X = lerp(t1X, nx, 0.36f);
+                        t1Y = lerp(t1Y, ny, 0.36f);
+                        t2X = lerp(t2X, t1X, 0.28f);
+                        t2Y = lerp(t2Y, t1Y, 0.28f);
+                        place(nx, ny, t1X, t1Y, t2X, t2Y);
                         curX = nx;
                         curY = ny;
-                        if (p >= 0.99f && isTap && !clicked[0]) {
+                    } catch (Throwable ignored) {}
+                });
+                moveAnim.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        cancelled[0] = true;
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (cancelled[0] || gen != animGen) return;
+                        curX = t1X = t2X = fx;
+                        curY = t1Y = t2Y = fy;
+                        place(fx, fy, fx, fy, fx, fy);
+                        if (isTap && !clicked[0]) {
                             clicked[0] = true;
                             triggerClick(gen, fx, fy);
                         }
-                    } catch (Throwable ignored) {}
+                    }
                 });
                 moveAnim.start();
                 main.postDelayed(hideTask, 1800);
@@ -309,17 +334,28 @@ final class ZeroCursor {
         });
     }
 
-    private static void place(float x, float y, float t1x, float t1y, float t2x, float t2y) {
+    /** Instant click ripple at (x, y) if needed right as a tap completes. */
+    static void pulseAt(BuddyService svc, float x, float y) {
+        if (!isServiceAlive(svc) || !Float.isFinite(x) || !Float.isFinite(y)) return;
+        main.post(() -> {
+            try {
+                if (!isServiceAlive(svc) || !attached || ripple == null) return;
+                ripple.pulse(x, y);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private static void place(float x, float y, float tx1, float ty1, float tx2, float ty2) {
         if (cursor == null) return;
         cursor.setTranslationX(x);
         cursor.setTranslationY(y);
         if (trail1 != null) {
-            trail1.setTranslationX(t1x);
-            trail1.setTranslationY(t1y);
+            trail1.setTranslationX(tx1);
+            trail1.setTranslationY(ty1);
         }
         if (trail2 != null) {
-            trail2.setTranslationX(t2x);
-            trail2.setTranslationY(t2y);
+            trail2.setTranslationX(tx2);
+            trail2.setTranslationY(ty2);
         }
     }
 
@@ -328,11 +364,11 @@ final class ZeroCursor {
             if (gen != animGen) return;
             if (cursor != null) {
                 cursor.animate().cancel();
-                cursor.animate().scaleX(0.78f).scaleY(0.78f).setDuration(90)
+                cursor.animate().scaleX(0.76f).scaleY(0.76f).setDuration(80)
                         .withEndAction(() -> {
                             try {
                                 if (gen == animGen && cursor != null) {
-                                    cursor.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                                    cursor.animate().scaleX(1f).scaleY(1f).setDuration(150).setInterpolator(EASE).start();
                                 }
                             } catch (Throwable ignored) {}
                         })
@@ -347,15 +383,19 @@ final class ZeroCursor {
     }
 
     private static final class RippleView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float rx, ry, rad, alpha;
         private ValueAnimator anim;
 
         RippleView(Context c) {
             super(c);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3.5f * c.getResources().getDisplayMetrics().density);
-            paint.setColor(Color.parseColor("#6366F1"));
+            float d = c.getResources().getDisplayMetrics().density;
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(3.2f * d);
+            ring.setColor(Color.parseColor("#6366F1"));
+            inner.setStyle(Paint.Style.FILL);
+            inner.setColor(Color.parseColor("#818CF8"));
             setClickable(false);
             setFocusable(false);
         }
@@ -373,14 +413,14 @@ final class ZeroCursor {
             rx = x;
             ry = y;
             if (anim != null) anim.cancel();
-            final float maxR = 28f * getResources().getDisplayMetrics().density;
+            final float maxR = 30f * getResources().getDisplayMetrics().density;
             anim = ValueAnimator.ofFloat(0f, 1f);
-            anim.setDuration(340);
+            anim.setDuration(360);
             anim.setInterpolator(EASE);
             anim.addUpdateListener(a -> {
                 float p = (float) a.getAnimatedValue();
-                rad = p * maxR;
-                alpha = (1f - p) * 210f;
+                rad = (0.2f + 0.8f * p) * maxR;
+                alpha = (1f - p);
                 postInvalidateOnAnimation();
             });
             anim.start();
@@ -388,9 +428,11 @@ final class ZeroCursor {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (alpha <= 1f) return;
-            paint.setAlpha((int) alpha);
-            canvas.drawCircle(rx, ry, rad, paint);
+            if (alpha <= 0.01f) return;
+            inner.setAlpha(Math.round(alpha * 70f));
+            canvas.drawCircle(rx, ry, rad * 0.65f, inner);
+            ring.setAlpha(Math.round(alpha * 225f));
+            canvas.drawCircle(rx, ry, rad, ring);
         }
     }
 }

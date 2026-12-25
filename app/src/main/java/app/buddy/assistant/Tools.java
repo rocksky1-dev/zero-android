@@ -130,7 +130,7 @@ final class Tools {
                         + "\"Opened\"; call read_screen to see it.",
                 props().put("url", strProp("The URL or deep link, e.g. https://example.com or tel:+491234")), "url"));
         t.put(tool("screenshot",
-                "Take a screenshot (JPEG). Use only when read_screen is not enough (images, games, canvas UIs). "
+                "Take a screenshot (JPEG). NEVER call this for greetings (like Hi/Hello), casual chat, Q&A, coding, or tasks that don't involve inspecting the phone screen. Use ONLY when the user explicitly asks about an app/image on screen or when read_screen is not enough (games, canvas UIs). "
                         + "The reply says how to convert image coordinates to screen pixels.",
                 props().put("screen", strProp("Only in background mode, where you work on a hidden screen of your own: "
                         + "\"own\" (the default) reads that screen; \"user\" reads the user's real screen instead, read only, "
@@ -1515,10 +1515,13 @@ final class Tools {
         return sb.toString();
     }
 
+    private static final int MAX_DEPTH = 32;
+
     private void walk(AccessibilityNodeInfo n, StringBuilder sb, int depth) {
-        if (n == null || lastNodes.size() >= MAX_NODES) return;
-        if (!n.isVisibleToUser()) {
-            n.recycle();
+        if (n == null || lastNodes.size() >= MAX_NODES || depth > MAX_DEPTH) return;
+        try {
+            if (!n.isVisibleToUser()) return;
+        } catch (Throwable ignored) {
             return;
         }
         CharSequence text = n.getText();
@@ -1566,9 +1569,25 @@ final class Tools {
             }
             sb.append('\n');
         }
-        int count = n.getChildCount();
+        int count;
+        try {
+            count = n.getChildCount();
+        } catch (Throwable ignored) {
+            return;
+        }
+        int nextDepth = interesting ? depth + 1 : depth;
         for (int i = 0; i < count; i++) {
-            walk(n.getChild(i), sb, interesting ? depth + 1 : depth);
+            if (lastNodes.size() >= MAX_NODES) break;
+            AccessibilityNodeInfo child = null;
+            try {
+                child = n.getChild(i);
+                if (child != null) walk(child, sb, nextDepth);
+            } catch (Throwable ignored) {
+            } finally {
+                if (child != null) {
+                    try { child.recycle(); } catch (Throwable ignored) {}
+                }
+            }
         }
     }
 

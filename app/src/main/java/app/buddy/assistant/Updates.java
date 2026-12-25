@@ -12,8 +12,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,47 +24,78 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.zip.GZIPInputStream;
 
 import static app.buddy.assistant.Ui.*;
 
 /**
- * Buddy's own updates, only ever from its official GitHub release (Android also refuses an APK that isn't signed
- * like the installed one). Used by the update_buddy tool, the daily check behind the "update available"
- * notification (Settings → Update notices), and the sheet that notification opens.
+ * Zero's real self-updater backed by GitHub Releases (rocksky1-dev/zero-android).
+ * Supports Play Store-style .zdelta smart updates (patches the installed APK bit-for-bit,
+ * verifies SHA-256 & signature, and falls back to the full Zero <version>.apk whenever needed).
  */
 public final class Updates extends BroadcastReceiver {
     static final String REPO = "https://github.com/rocksky1-dev/zero-android";
-    /** For the agent (update_buddy), so English; the sheet shows R.string.update_failed_manual instead. */
-    static final String MANUAL = "You can also get it at " + REPO + "/releases/latest (Zero.apk), or with Obtainium "
-            + "for automatic updates (see " + REPO + "#updating).";
+    static final String MANUAL = "You can also get the latest APK at " + REPO + "/releases/latest.";
     private static final String API = "https://api.github.com/repos/rocksky1-dev/zero-android/releases/latest";
     private static final String CHANNEL = "updates", ACTION_MUTE = "app.buddy.assistant.MUTE_UPDATES";
     private static final int ID = 3;
     private static final long CHECK_INTERVAL = 15 * 60_000L;
 
+    private static final byte[] ZDELTA_MAGIC = new byte[]{'Z', 'D', 'E', 'L', 'T', 'A', '1', 0};
+    private static final int OP_COPY = 1;
+    private static final int OP_LITERAL = 2;
+
+    interface DownloadProgress {
+        void onProgress(String phase, int pct, long doneBytes, long totalBytes);
+    }
+
     /** The latest release. */
     static final class Release {
-        final String version, notes, apkUrl, sha;
+        final String version, notes, apkUrl, apkName, deltaUrl, deltaName, baseSha, sha;
         final int code;
+        final long apkSize, deltaSize;
 
-        Release(String version, String notes, String apkUrl, int code, String sha) {
-            this.version = version;
-            this.notes = notes;
+        Release(String version, String notes, String apkUrl, String apkName, long apkSize,
+                String deltaUrl, String deltaName, long deltaSize, String baseSha, int code, String sha) {
+            this.version = version == null ? "" : version;
+            this.notes = notes == null ? "" : notes;
             this.apkUrl = apkUrl;
+            this.apkName = apkName == null ? "" : apkName;
+            this.apkSize = apkSize;
+            this.deltaUrl = deltaUrl;
+            this.deltaName = deltaName == null ? "" : deltaName;
+            this.deltaSize = deltaSize;
+            this.baseSha = baseSha == null ? "" : baseSha.toLowerCase(Locale.ROOT);
             this.code = code;
             this.sha = sha == null ? "" : sha;
         }
 
         boolean newer() {
-            if (code > 0) return code > BuildInfo.VERSION_CODE;
+            if (code > 0 && code != BuildInfo.VERSION_CODE) return code > BuildInfo.VERSION_CODE;
             return compare(version, BuildInfo.VERSION) > 0;
+        }
+
+        boolean canUseDelta(Context c) {
+            if (deltaUrl == null || baseSha.isEmpty()) return false;
+            try {
+                String localSha = sha256Hex(new File(c.getApplicationInfo().sourceDir));
+                return baseSha.equalsIgnoreCase(localSha);
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
 
         String displayVersion() {
@@ -74,76 +107,104 @@ public final class Updates extends BroadcastReceiver {
 
         String notifyKey() {
             if (code > 0) return "code-" + code;
-            return version;
+            return "ver-" + version;
         }
     }
 
     /** Asks GitHub (network: call off the main thread). */
     static Release latest() throws Exception {
         JSONObject rel = new JSONObject(get(API));
-        String apk = null;
+        String apkUrl = null, apkName = "", deltaUrl = null, deltaName = "";
+        long apkSize = 0, deltaSize = 0;
         JSONArray assets = rel.optJSONArray("assets");
         for (int i = 0; assets != null && i < assets.length(); i++) {
             JSONObject a = assets.getJSONObject(i);
+            String name = a.optString("name");
             String url = a.optString("browser_download_url");
-            if (a.optString("name").equalsIgnoreCase("Zero.apk") || a.optString("name").toLowerCase(java.util.Locale.ROOT).endsWith(".apk") && url.startsWith(REPO + "/releases/download/")) apk = url;
+            long size = a.optLong("size", 0);
+            String low = name.toLowerCase(Locale.ROOT);
+            if (!url.startsWith(REPO + "/releases/download/")) continue;
+            if (low.endsWith(".zdelta")) {
+                deltaUrl = url;
+                deltaName = name;
+                deltaSize = size;
+            } else if (low.endsWith(".apk")) {
+                if (low.startsWith("zero") || apkUrl == null) {
+                    apkUrl = url;
+                    apkName = name;
+                    apkSize = size;
+                }
+            }
         }
         String rawBody = rel.optString("body").trim();
         int code = 0;
-        String sha = "";
+        String sha = "", metaVer = "", baseSha = "";
         java.util.regex.Matcher cm = java.util.regex.Pattern.compile("ZERO_CODE:(\\d+)").matcher(rawBody);
         if (cm.find()) {
             try { code = Integer.parseInt(cm.group(1)); } catch (NumberFormatException ignored) {}
         }
+        java.util.regex.Matcher vm = java.util.regex.Pattern.compile("ZERO_VER:([0-9A-Za-z._-]+)").matcher(rawBody);
+        if (vm.find()) metaVer = vm.group(1);
         java.util.regex.Matcher sm = java.util.regex.Pattern.compile("ZERO_SHA:([0-9a-fA-F]+)").matcher(rawBody);
         if (sm.find()) sha = sm.group(1);
+        java.util.regex.Matcher bm = java.util.regex.Pattern.compile("ZERO_BASE_SHA:([0-9a-fA-F]{64})").matcher(rawBody);
+        if (bm.find()) baseSha = bm.group(1);
+
+        String tagVer = rel.optString("tag_name").replaceFirst("^v", "").trim();
+        String finalVer = !metaVer.isEmpty() ? metaVer : tagVer;
         String notes = rawBody.replaceAll("<!--.*?-->", "").trim();
         if (notes.length() > 1200) notes = notes.substring(0, 1200) + "…";
-        return new Release(rel.optString("tag_name").replaceFirst("^v", ""), notes, apk, code, sha);
+        return new Release(finalVer, notes, apkUrl, apkName, apkSize, deltaUrl, deltaName, deltaSize, baseSha, code, sha);
     }
 
-    /** Result of {@link #install}: the installer is open, or Android's "allow installs" page is (then try again). */
     static final String OPENED = "opened", NEEDS_PERMISSION = "permission";
 
-    /**
-     * Downloads the release's buddy.apk, checks it's a newer Buddy, and opens Android's installer (network: off the
-     * main thread). Returns OPENED, NEEDS_PERMISSION, or what went wrong (in English, for the agent).
-     */
     static String install(Context c, Release r) {
-        return install(c, r, false);
+        return install(c, r, false, null);
     }
 
-    /** What Android's pm said when installing through the helper didn't work (the installer opens then): for the sheet. */
     private static volatile String quietSaid;
 
-    /** {@link #install(Context, Release)}; with user, what went wrong is in the user's language (for the sheet). */
-    private static String install(Context c, Release r, boolean user) {
-        if (r.apkUrl == null) return user ? c.getString(R.string.update_error_no_apk) : "The release has no Zero.apk yet.";
+    private static String install(Context c, Release r, boolean user, DownloadProgress progress) {
         File out = FilesProvider.apkFile(c);
-        try {
-            HttpURLConnection h = (HttpURLConnection) new URL(r.apkUrl).openConnection();
-            h.setConnectTimeout(10000);
-            h.setReadTimeout(60000);
-            try (InputStream in = h.getInputStream(); OutputStream o = new FileOutputStream(out)) {
-                copy(in, o);
+        boolean patched = false;
+
+        // 1. Try Play Store-style .zdelta smart update first when installed APK matches baseSha
+        if (r.canUseDelta(c)) {
+            File deltaFile = new File(c.getCacheDir(), "zero-update.zdelta");
+            try {
+                downloadWithRedirects(r.deltaUrl, deltaFile, "Smart update", progress);
+                if (progress != null) progress.onProgress("Applying patch…", 95, 0, 0);
+                applyZdelta(new File(c.getApplicationInfo().sourceDir), deltaFile, out);
+                patched = true;
+            } catch (Throwable ignored) {
+                // Safe fallback to full APK download below
+                patched = false;
             } finally {
-                h.disconnect();
+                //noinspection ResultOfMethodCallIgnored
+                deltaFile.delete();
             }
-        } catch (IOException e) {
-            return user ? c.getString(R.string.update_error_download, e.getMessage())
-                    : "The download failed (" + e.getMessage() + ").";
         }
+
+        // 2. Fallback to full Zero <version>.apk if no delta, older base APK, or patch mismatch
+        if (!patched) {
+            if (r.apkUrl == null) return user ? c.getString(R.string.update_error_no_apk) : "The release has no APK yet.";
+            try {
+                downloadWithRedirects(r.apkUrl, out, "Downloading", progress);
+            } catch (IOException e) {
+                return user ? c.getString(R.string.update_error_download, e.getMessage())
+                        : "The download failed (" + e.getMessage() + ").";
+            }
+        }
+
         android.content.pm.PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(out.getPath(), 0);
         if (pi == null || !c.getPackageName().equals(pi.packageName) || pi.getLongVersionCode() <= BuildInfo.VERSION_CODE) {
             return user ? c.getString(R.string.update_error_not_newer)
                     : "The downloaded file isn't a newer Zero, so it wasn't opened.";
         }
-        // the user's own tap on Update, and they chose installs without Android's dialog: the helper installs it and
-        // opens Buddy again. That only comes back when it didn't install; Android's installer is then the way, as ever.
-        // (an agent's update_buddy still opens the installer: its word that the user said yes isn't the user's tap)
         quietSaid = null;
         if (user && Prefs.quietInstall(c) && Background.alive(c)) {
-            cancel(c); // (the "update available" notice: Buddy is replaced before it could take it down)
+            cancel(c);
             quietSaid = Background.installSelf(c, out);
         }
         if (!c.getPackageManager().canRequestPackageInstalls()) {
@@ -154,15 +215,80 @@ public final class Updates extends BroadcastReceiver {
         Tools.installerOpened(c, out);
         Background.startOnUserScreen(c, new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(FilesProvider.apkUri(), "application/vnd.android.package-archive")
-                // (CLEAR_TASK: a fresh installer, not the last one left in Recents with this same intent; see Tools.installApk)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
         cancel(c);
         return OPENED;
     }
 
-    // ------------------------------------------------------------ daily check
+    /** Applies a bit-exact ZDELTA1 patch onto baseApk and writes the verified target APK to outApk. */
+    private static void applyZdelta(File baseApk, File deltaFile, File outApk) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[64 * 1024];
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(new FileInputStream(deltaFile)));
+             RandomAccessFile base = new RandomAccessFile(baseApk, "r");
+             FileOutputStream out = new FileOutputStream(outApk)) {
+            byte[] magic = new byte[8];
+            in.readFully(magic);
+            if (!Arrays.equals(magic, ZDELTA_MAGIC)) throw new IOException("Invalid zdelta magic");
+            byte[] baseSha = new byte[32];
+            byte[] targetSha = new byte[32];
+            in.readFully(baseSha);
+            in.readFully(targetSha);
+            long targetSize = in.readLong();
+            int opCount = in.readInt();
+            long written = 0;
 
-    /** At most once a day (if Update notices is on): notify once per new version. */
+            for (int i = 0; i < opCount; i++) {
+                int opType = in.readUnsignedByte();
+                if (opType == OP_COPY) {
+                    long srcOff = in.readLong();
+                    int len = in.readInt();
+                    base.seek(srcOff);
+                    int rem = len;
+                    while (rem > 0) {
+                        int n = base.read(buf, 0, Math.min(buf.length, rem));
+                        if (n <= 0) throw new IOException("Unexpected EOF in base APK");
+                        out.write(buf, 0, n);
+                        sha.update(buf, 0, n);
+                        rem -= n;
+                        written += n;
+                    }
+                } else if (opType == OP_LITERAL) {
+                    int len = in.readInt();
+                    int rem = len;
+                    while (rem > 0) {
+                        int n = in.read(buf, 0, Math.min(buf.length, rem));
+                        if (n <= 0) throw new IOException("Unexpected EOF in zdelta literal");
+                        out.write(buf, 0, n);
+                        sha.update(buf, 0, n);
+                        rem -= n;
+                        written += n;
+                    }
+                } else {
+                    throw new IOException("Unknown zdelta op: " + opType);
+                }
+            }
+            out.flush();
+            if (written != targetSize) throw new IOException("zdelta size mismatch");
+            if (!Arrays.equals(sha.digest(), targetSha)) throw new IOException("zdelta SHA-256 mismatch");
+        }
+    }
+
+    private static String sha256Hex(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[64 * 1024];
+        try (InputStream in = new FileInputStream(f)) {
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        }
+        byte[] dig = md.digest();
+        StringBuilder sb = new StringBuilder(dig.length * 2);
+        for (byte b : dig) sb.append(String.format(Locale.US, "%02x", b));
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------ periodic check
+
     static void maybeCheck(Context c) {
         if (!Prefs.updateNotices(c)) return;
         long now = System.currentTimeMillis();
@@ -171,17 +297,15 @@ public final class Updates extends BroadcastReceiver {
             try {
                 Release r = latest();
                 Prefs.setUpdateCheckedAt(c, now);
-                if (r.newer() && r.apkUrl != null && !r.notifyKey().equals(Prefs.updateNotified(c))) {
+                if (r.newer() && (r.apkUrl != null || r.deltaUrl != null) && !r.notifyKey().equals(Prefs.updateNotified(c))) {
                     notify(c, r);
                     Prefs.setUpdateNotified(c, r.notifyKey());
                 }
             } catch (Exception ignored) {
-                // offline: try again at the next check
             }
         }).start();
     }
 
-    /** Checks GitHub on app open and shows the in-app update sheet + notification when a newer build is ready. */
     static void maybePrompt(Activity a) {
         if (Flavor.FDROID || !Prefs.updateNotices(a)) return;
         long now = System.currentTimeMillis();
@@ -191,15 +315,15 @@ public final class Updates extends BroadcastReceiver {
             try {
                 Release r = latest();
                 Prefs.setUpdateCheckedAt(a, now);
-                if (r.newer() && r.apkUrl != null && !r.notifyKey().equals(Prefs.updateNotified(a))) {
+                if (r.newer() && (r.apkUrl != null || r.deltaUrl != null) && !r.notifyKey().equals(Prefs.updateNotified(a))) {
                     notify(a, r);
                     Prefs.setUpdateNotified(a, r.notifyKey());
+                    boolean useDelta = r.canUseDelta(a);
                     main.post(() -> {
-                        if (!a.isFinishing() && !a.isDestroyed()) sheet(a, r);
+                        if (!a.isFinishing() && !a.isDestroyed()) sheet(a, r, useDelta);
                     });
                 }
             } catch (Exception ignored) {
-                // offline: retry next open
             }
         }).start();
     }
@@ -228,7 +352,6 @@ public final class Updates extends BroadcastReceiver {
         try {
             nm.notify(ID, n);
         } catch (SecurityException ignored) {
-            // notifications not allowed
         }
     }
 
@@ -246,17 +369,23 @@ public final class Updates extends BroadcastReceiver {
 
     // ------------------------------------------------------------ the sheet
 
-    /** "Buddy X is available": what's new, and Update. Checks GitHub first; says so if Buddy is up to date. */
     static void showSheet(Activity a) {
         Handler main = new Handler(Looper.getMainLooper());
         Toast checking = Toast.makeText(a, R.string.update_checking, Toast.LENGTH_SHORT);
         checking.show();
         new Thread(() -> {
             Release r;
+            boolean useDelta;
             try {
                 r = latest();
+                useDelta = r.canUseDelta(a);
             } catch (Exception e) {
-                main.post(() -> Toast.makeText(a, R.string.update_check_failed, Toast.LENGTH_LONG).show());
+                main.post(() -> {
+                    checking.cancel();
+                    if (!a.isFinishing() && !a.isDestroyed()) {
+                        Toast.makeText(a, R.string.update_check_failed, Toast.LENGTH_LONG).show();
+                    }
+                });
                 return;
             }
             main.post(() -> {
@@ -267,15 +396,24 @@ public final class Updates extends BroadcastReceiver {
                     cancel(a);
                     return;
                 }
-                sheet(a, r);
+                sheet(a, r, useDelta);
             });
         }).start();
     }
 
-    private static void sheet(Activity a, Release r) {
+    private static void sheet(Activity a, Release r, boolean useDelta) {
         LinearLayout c = column(a);
         c.addView(title(a, a.getString(R.string.update_available_title, r.displayVersion()), 18));
-        TextView sub = text(a, a.getString(R.string.update_sheet_text, BuildInfo.VERSION), 13, MUTED);
+        String meta = a.getString(R.string.update_sheet_text, BuildInfo.VERSION);
+        if (useDelta && r.deltaSize > 0) {
+            meta += String.format(Locale.US, " · Smart update %.1f MB", r.deltaSize / (1024f * 1024f));
+            if (r.apkSize > 0) {
+                meta += String.format(Locale.US, " (full %.1f MB)", r.apkSize / (1024f * 1024f));
+            }
+        } else if (r.apkSize > 0) {
+            meta += String.format(Locale.US, " · %.1f MB", r.apkSize / (1024f * 1024f));
+        }
+        TextView sub = text(a, meta, 13, useDelta ? OK : MUTED);
         sub.setPaddingRelative(0, dp(a, 4), 0, dp(a, 12));
         c.addView(sub);
         if (!r.notes.isEmpty()) {
@@ -285,11 +423,26 @@ public final class Updates extends BroadcastReceiver {
             sv.addView(notes);
             sv.setBackground(rounded(a, BG, 12));
             c.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                    Math.min(dp(a, 280), (int) (a.getResources().getDisplayMetrics().heightPixels * 0.4f))));
+                    Math.min(dp(a, 260), (int) (a.getResources().getDisplayMetrics().heightPixels * 0.36f))));
         }
+
+        ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(0);
+        bar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams barP = full();
+        barP.topMargin = dp(a, 12);
+        c.addView(bar, barP);
+
+        TextView dlLabel = text(a, "", 12, MUTED);
+        dlLabel.setVisibility(View.GONE);
+        LinearLayout.LayoutParams dlP = full();
+        dlP.topMargin = dp(a, 4);
+        c.addView(dlLabel, dlP);
+
         LinearLayout btns = row(a);
         Button later = button(a, a.getString(R.string.update_later), false);
-        Button update = button(a, a.getString(R.string.update_action), true);
+        Button update = button(a, useDelta ? "Smart update" : a.getString(R.string.update_action), true);
         btns.addView(later, new LinearLayout.LayoutParams(0, dp(a, 44), 1));
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(0, dp(a, 44), 1);
         up.setMarginStart(dp(a, 10));
@@ -302,23 +455,53 @@ public final class Updates extends BroadcastReceiver {
         Handler main = new Handler(Looper.getMainLooper());
         update.setOnClickListener(v -> {
             update.setEnabled(false);
+            later.setEnabled(false);
             update.setText(R.string.update_downloading);
+            bar.setVisibility(View.VISIBLE);
+            bar.setIndeterminate(true);
+            dlLabel.setVisibility(View.VISIBLE);
+            dlLabel.setText(useDelta ? "Fetching smart update (.zdelta)…" : "Connecting to GitHub…");
+            final long[] lastUi = {0L};
             new Thread(() -> {
-                String res = install(a, r, true);
+                String res = install(a, r, true, (phase, pct, doneBytes, totalBytes) -> {
+                    long now = System.currentTimeMillis();
+                    if (now - lastUi[0] < 120 && doneBytes < totalBytes && pct != 95) return;
+                    lastUi[0] = now;
+                    main.post(() -> {
+                        if (totalBytes > 0) {
+                            bar.setIndeterminate(false);
+                            bar.setProgress(Math.max(0, Math.min(100, pct)));
+                            dlLabel.setText(String.format(Locale.US, "%s %d%% (%.1f / %.1f MB)",
+                                    phase, pct, doneBytes / (1024f * 1024f), totalBytes / (1024f * 1024f)));
+                        } else if (pct == 95) {
+                            bar.setIndeterminate(true);
+                            dlLabel.setText(phase);
+                        } else {
+                            bar.setIndeterminate(true);
+                            dlLabel.setText(String.format(Locale.US, "%s %.1f MB…",
+                                    phase, doneBytes / (1024f * 1024f)));
+                        }
+                    });
+                });
                 main.post(() -> {
                     if (OPENED.equals(res)) {
-                        // (the helper couldn't install it: Android's own reason, and its installer is open now)
                         if (quietSaid != null) Toast.makeText(a, quietSaid, Toast.LENGTH_LONG).show();
                         d.dismiss();
                     } else if (NEEDS_PERMISSION.equals(res)) {
                         Toast.makeText(a, R.string.update_needs_permission, Toast.LENGTH_LONG).show();
                         update.setEnabled(true);
-                        update.setText(R.string.update_action);
+                        later.setEnabled(true);
+                        bar.setVisibility(View.GONE);
+                        dlLabel.setVisibility(View.GONE);
+                        update.setText(useDelta ? "Smart update" : a.getString(R.string.update_action));
                     } else {
                         Toast.makeText(a, a.getString(R.string.update_failed_manual, res, REPO + "/releases/latest",
                                 REPO + "#updating"), Toast.LENGTH_LONG).show();
                         update.setEnabled(true);
-                        update.setText(R.string.update_action);
+                        later.setEnabled(true);
+                        bar.setVisibility(View.GONE);
+                        dlLabel.setVisibility(View.GONE);
+                        update.setText(useDelta ? "Smart update" : a.getString(R.string.update_action));
                     }
                 });
             }).start();
@@ -333,13 +516,58 @@ public final class Updates extends BroadcastReceiver {
         h.setConnectTimeout(10000);
         h.setReadTimeout(20000);
         h.setRequestProperty("Accept", "application/vnd.github+json");
-        try (InputStream in = h.getInputStream()) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            copy(in, b);
-            return b.toString("UTF-8");
+        h.setRequestProperty("User-Agent", "Zero-Android-Updater/" + BuildInfo.VERSION);
+        try {
+            int code = h.getResponseCode();
+            if (code >= 400) throw new IOException("HTTP " + code);
+            try (InputStream in = h.getInputStream()) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                copy(in, b);
+                return b.toString("UTF-8");
+            }
         } finally {
             h.disconnect();
         }
+    }
+
+    private static void downloadWithRedirects(String startUrl, File out, String phase, DownloadProgress progress) throws IOException {
+        String current = startUrl;
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection h = (HttpURLConnection) new URL(current).openConnection();
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(90000);
+            h.setRequestProperty("User-Agent", "Zero-Android-Updater/" + BuildInfo.VERSION);
+            try {
+                int code = h.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == 303 || code == 307 || code == 308) {
+                    String loc = h.getHeaderField("Location");
+                    if (loc == null || loc.isEmpty()) throw new IOException("Empty redirect");
+                    current = new URL(new URL(current), loc).toString();
+                    continue;
+                }
+                if (code >= 400) throw new IOException("HTTP " + code);
+                long total = h.getContentLengthLong();
+                long done = 0;
+                try (InputStream in = h.getInputStream(); OutputStream o = new FileOutputStream(out)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                        done += n;
+                        if (progress != null) {
+                            int pct = total > 0 ? (int) ((done * 100L) / total) : -1;
+                            progress.onProgress(phase, pct, done, total);
+                        }
+                    }
+                }
+                return;
+            } finally {
+                h.disconnect();
+            }
+        }
+        throw new IOException("Too many redirects");
     }
 
     static void copy(InputStream in, OutputStream o) throws IOException {
@@ -348,7 +576,7 @@ public final class Updates extends BroadcastReceiver {
         while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
     }
 
-    /** "2.1.10" vs "2.1.9": compares number by number. */
+    /** "2.9.42" vs "2.9.2": compares number by number. */
     static int compare(String a, String b) {
         String[] x = a.split("\\."), y = b.split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {

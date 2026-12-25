@@ -86,21 +86,17 @@ final class ZeroSkillPicker {
             File d = localDir(c);
             if (!new File(d, "SKILL.md").isFile()) return false;
             if (repos.length == 0) return true;
-            File rDir = new File(d, "repos");
             int have = 0;
             for (RepoSpec r : repos) {
-                File rf = new File(rDir, r.folder);
-                if (rf.isDirectory() && rf.list() != null && rf.list().length > 0) have++;
+                if (hasRepoAnywhere(c, this, r)) have++;
             }
             return have == repos.length;
         }
 
         int installedRepoCount(Context c) {
-            File rDir = new File(localDir(c), "repos");
             int have = 0;
             for (RepoSpec r : repos) {
-                File rf = new File(rDir, r.folder);
-                if (rf.isDirectory() && rf.list() != null && rf.list().length > 0) have++;
+                if (hasRepoAnywhere(c, this, r)) have++;
             }
             return have;
         }
@@ -461,38 +457,35 @@ final class ZeroSkillPicker {
                 RepoSpec repo = item.repos[i];
                 File target = new File(reposDir, repo.folder);
                 int startPct = 12 + (i * 85) / total;
-                if (target.isDirectory() && target.list() != null && target.list().length > 0) {
+                if (isNonEmptyDir(target)) {
                     okCount++;
                     prog.onProgress(startPct + (80 / total),
                             "Fetching " + (i + 1) + "/" + total + " · " + repo.folder,
                             "Already cached ✓");
                     continue;
                 }
+                String linuxTarget = "/opt/zero-skills/" + item.id + "/repos/" + repo.folder;
+                String sharedOwner = findExistingRepoOwner(app, item.id, repo);
+                if (sharedOwner != null) {
+                    // Reuse any repo already downloaded by another skill via relative symlink (0 extra storage, 0 re-download)
+                    String relTarget = "../../" + sharedOwner + "/repos/" + repo.folder;
+                    prog.onProgress(startPct,
+                            "Linking " + (i + 1) + "/" + total + " · " + repo.folder,
+                            "Reusing from " + sharedOwner + " (0 extra storage)…");
+                    execSafe(app, "rm -rf '" + linuxTarget + "' && ln -sfn '" + relTarget + "' '" + linuxTarget + "' 2>&1", 30);
+                    okCount++;
+                    prog.onProgress(startPct + (80 / total),
+                            "Linked " + (i + 1) + "/" + total + " · " + repo.folder,
+                            "Reused from " + sharedOwner + " ✓");
+                    continue;
+                }
                 prog.onProgress(startPct,
                         "Downloading " + (i + 1) + "/" + total + " · " + repo.folder,
                         repo.url);
-                String linuxTarget = "/opt/zero-skills/" + item.id + "/repos/" + repo.folder;
-                String existingShared = "";
-                if ("CLI-Anything".equals(repo.folder)) {
-                    File skillsRoot = new File(Linux.root(app), "opt/zero-skills");
-                    File[] siblings = skillsRoot.listFiles();
-                    if (siblings != null) {
-                        for (File sib : siblings) {
-                            if (sib.getName().equals(item.id)) continue;
-                            File cand = new File(new File(sib, "repos"), "CLI-Anything");
-                            if (cand.isDirectory() && cand.list() != null && cand.list().length > 0) {
-                                existingShared = "/opt/zero-skills/" + sib.getName() + "/repos/CLI-Anything";
-                                break;
-                            }
-                        }
-                    }
-                }
-                String cmd = existingShared.isEmpty()
-                        ? "rm -rf '" + linuxTarget + "' && git clone --depth 1 --single-branch '"
-                        + repo.url + "' '" + linuxTarget + "' 2>&1"
-                        : "rm -rf '" + linuxTarget + "' && ln -sfn '" + existingShared + "' '" + linuxTarget + "' 2>&1";
+                String cmd = "rm -rf '" + linuxTarget + "' && git clone --depth 1 --single-branch '"
+                        + repo.url + "' '" + linuxTarget + "' 2>&1";
                 String out = execSafe(app, cmd, 180);
-                if (target.isDirectory() && target.list() != null && target.list().length > 0) {
+                if (isNonEmptyDir(target)) {
                     okCount++;
                     prog.onProgress(startPct + (80 / total),
                             "Added " + (i + 1) + "/" + total + " · " + repo.folder,
@@ -512,6 +505,36 @@ final class ZeroSkillPicker {
             lastErr = e.getMessage() == null ? e.toString() : e.getMessage();
         }
         done.onDone(okCount, total, lastErr);
+    }
+
+    private static boolean isNonEmptyDir(File dir) {
+        if (dir == null || !dir.isDirectory()) return false;
+        String[] list = dir.list();
+        return list != null && list.length > 0;
+    }
+
+    private static String findExistingRepoOwner(Context app, String excludeId, RepoSpec repo) {
+        File skillsRoot = new File(Linux.root(app), "opt/zero-skills");
+        File[] siblings = skillsRoot.listFiles();
+        if (siblings == null) return null;
+        String fallback = null;
+        for (File sib : siblings) {
+            if (!sib.isDirectory() || sib.getName().equals(excludeId)) continue;
+            File cand = new File(new File(sib, "repos"), repo.folder);
+            if (!isNonEmptyDir(cand)) continue;
+            try {
+                if (cand.getAbsolutePath().equals(cand.getCanonicalPath())) {
+                    return sib.getName(); // prefer real directory over chained symlink
+                }
+            } catch (Throwable ignored) {}
+            if (fallback == null) fallback = sib.getName();
+        }
+        return fallback;
+    }
+
+    private static boolean hasRepoAnywhere(Context app, SkillItem item, RepoSpec repo) {
+        File local = new File(new File(item.localDir(app), "repos"), repo.folder);
+        return isNonEmptyDir(local) || findExistingRepoOwner(app, item.id, repo) != null;
     }
 
     private static String execSafe(Context app, String shCmd, int timeoutSec) {
@@ -561,7 +584,7 @@ final class ZeroSkillPicker {
                     + "- CLI-Anything/gimp: photo edits, retouch, thumbnails, posters & BG removal.\n"
                     + "- CLI-Anything/inkscape: crisp vector art, stickers, badges & SVG->PNG export.\n"
                     + "- CLI-Anything/mermaid: flowcharts, architecture, sequence & ER diagrams.\n"
-                    + "Auto-pick the best tool, verify exported dimensions, and report exact saved file paths.\n\n"
+                    + "Auto-pick the best tool, verify exported dimensions, and report exact saved file paths. If a repo is shared, reuse /opt/zero-skills/*/repos/<name> — NEVER re-clone.\n\n"
                     + userText;
         }
         if ("documentation".equals(item.id)) {
@@ -570,7 +593,7 @@ final class ZeroSkillPicker {
                     + "- libreoffice: Writer (.docx/.pdf), Calc (.xlsx) & Impress (.pptx) decks.\n"
                     + "- drawio: editable architecture, UML, network & wireframe diagrams.\n"
                     + "- mermaid: fast flowcharts, ERDs, sequence & Gantt charts.\n"
-                    + "Export mobile-friendly PDF/PNG previews alongside editable sources and report exact paths.\n\n"
+                    + "Export mobile-friendly PDF/PNG previews alongside editable sources and report exact paths. If CLI-Anything is shared, reuse /opt/zero-skills/*/repos/CLI-Anything — NEVER re-clone.\n\n"
                     + userText;
         }
         if ("motion-graphics".equals(item.id)) {
@@ -585,7 +608,7 @@ final class ZeroSkillPicker {
                     + "- CLI-Anything/shotcut: multi-clip video cuts, transitions & final timeline export.\n"
                     + "QUALITY BAR: Detailed 3D/visual scenes (real pixelfx assets for power/action), clean untouched natural voiceover, "
                     + "CONTINUOUS smooth low-volume mood-matched background ambience (-22 to -18 dB under voice, low-pass soft, 1.5-2s fade-in/out so it never irritates ears), "
-                    + "plus subtle synced earshot SFX. Render Android-safe H.264 (yuv420p, +faststart, AAC 48kHz).\n\n"
+                    + "plus subtle synced earshot SFX. Render Android-safe H.264 (yuv420p, +faststart, AAC 48kHz). Reuse any shared /opt/zero-skills/*/repos/<name> — NEVER re-clone.\n\n"
                     + userText;
         }
         if ("ultimate-coder".equals(item.id)) {
@@ -595,7 +618,7 @@ final class ZeroSkillPicker {
                     + "- ui-ux-pro-max-skill: design systems, palettes, typography, 34 landing patterns & UI anti-pattern checks.\n"
                     + "- awesome-gamedev-agent-skills: 82 game dev skills across 12 engines + router & Game Loop.\n"
                     + "- CLI-Anything/godot: Godot project.godot, .tscn scenes, GDScript & headless checks.\n"
-                    + "For Android apps, ALWAYS design and set a custom launcher logo (adaptive XML + PNG fallbacks, never default template icon).\n\n"
+                    + "For Android apps, ALWAYS design and set a custom launcher logo (adaptive XML + PNG fallbacks, never default template icon). Reuse any shared /opt/zero-skills/*/repos/<name> — NEVER re-clone.\n\n"
                     + userText;
         }
         if ("blender-3d".equals(item.id)) {
