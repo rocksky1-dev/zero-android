@@ -157,7 +157,7 @@ jobs:
           DELTA_META=""
           if [ -n "${ZERO_DELTA_FILE:-}" ] && [ -f "${ZERO_DELTA_FILE:-}" ]; then
             ASSETS+=("$ZERO_DELTA_FILE")
-            DELTA_MB=$(awk "BEGIN {printf "%.1f", ${ZERO_DELTA_BYTES}/1048576}")
+            DELTA_MB=$(awk -v b="${ZERO_DELTA_BYTES}" 'BEGIN {printf "%.1f", b/1048576}')
             DELTA_LINE="\n- Smart update: **Zero ${ZERO_VERSION}.zdelta** (${DELTA_MB} MB)"
             DELTA_META=" ZERO_BASE_SHA:${ZERO_BASE_SHA} ZERO_DELTA_BYTES:${ZERO_DELTA_BYTES}"
           fi
